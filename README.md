@@ -1,0 +1,59 @@
+# AI 对话档案
+
+把散落在各家网页端的对话，在**本机**归档成一份可全文检索的档案。
+
+- 自动归档：DeepSeek、Kimi、通义千问、豆包
+- 手动记录：Google 搜索页的 AI Overview / AI Mode（只在点「存入档案」时保存）
+- 纯本地：数据存在浏览器 IndexedDB 里，不经过任何服务器
+- 全文检索：中文分词 + 2-gram 混合，能搜到"记不清原词"的内容
+- 导出：单个对话 Markdown、全量 JSON 备份，可再导入
+
+## 安装（开发/自用）
+
+```bash
+# 1. 打开 Chrome
+chrome://extensions
+
+# 2. 右上角开启「开发者模式」
+# 3. 点「加载已解压的扩展程序」，选择本仓库根目录（含 manifest.json）
+```
+
+点工具栏图标会打开**侧边栏**，随时搜索；点侧边栏右上角「全页」打开完整管理页。
+
+## 使用
+
+1. 正常打开 DeepSeek / Kimi / 通义千问 / 豆包聊天，聊过的对话会自动存进本地库。
+2. 在侧边栏输入关键词，结果按对话聚合，点一条会跳到原始页面（导入的对话则在全页里打开）。
+3. 某个页面自动抓不到时，点侧边栏底部「保存本页对话」，用页面 DOM 兜底抓一次。
+4. Google 搜索结果里的 AI 回答：点右下角「存入档案」。
+
+## 数据在哪、怎么备份
+
+所有内容都存在扩展自己的 IndexedDB（`ai-chat-archive`）中，跟着 Chrome 用户配置走。
+
+- 单个对话导出 Markdown：全页 → 打开对话 → 「导出 Markdown」
+- 全量备份：侧边栏 / 全页 → 「导出」，得到 JSON
+- 换电脑：装好扩展 → 「导入」那个 JSON
+
+**注意**：卸载扩展或清除浏览器数据会一起清掉档案。重要内容请定期导出备份。
+
+## 已知限制
+
+- 抓取依赖各站点自己的接口和 DOM，站点改版后可能失效。失效时先用「保存本页对话」兜底，细节见 [docs/ADAPTERS.md](docs/ADAPTERS.md)。
+- Google AI 不是对话产品，没有可回填的历史，只能记录你点按钮那一刻的内容。
+- 不做标签、笔记、云同步（v1 范围）。
+
+## 结构
+
+```
+manifest.json
+src/background/   service worker：存储、检索、导入导出
+src/content/      MAIN world 网络钩子、DOM 兜底、Google AI 按钮
+src/sidepanel/    侧边栏
+src/dashboard/    全页
+src/shared/       分词、评分、归一化、格式化（可单测）
+tests/            node --test
+```
+
+运行测试：`npm test`
+打包分享：`npm run package`

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI 对话档案</title>
+    <link rel="stylesheet" href="../shared/ui.css" />
+    <link rel="stylesheet" href="dashboard.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="side-head">
+          <div class="brand">
+            <span class="logo" aria-hidden="true">识</span>
+            <span>AI 对话档案</span>
+          </div>
+          <div id="stats" class="stats"></div>
+        </div>
+
+        <div class="searchbox">
+          <input
+            id="q"
+            type="search"
+            placeholder="搜索所有对话…（⌘K）"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <nav id="filters" class="chips" aria-label="按平台筛选"></nav>
+        <div id="meta" class="meta" aria-live="polite"></div>
+
+        <div id="list" class="conv-list"></div>
+
+        <footer class="side-foot">
+          <button id="importBtn">导入</button>
+          <button id="exportAllBtn">导出全部</button>
+          <button id="settingsBtn" class="ghost">设置</button>
+        </footer>
+      </aside>
+
+      <main id="detail" class="detail">
+        <div class="empty">
+          选择左侧的一个对话查看内容，<br />
+          或者直接在左边搜索你问过的问题。
+        </div>
+      </main>
+    </div>
+
+    <dialog id="settingsDialog">
+      <form method="dialog" class="settings">
+        <h2>设置</h2>
+
+        <label class="row">
+          <input type="checkbox" id="setAutoCapture" />
+          <span>
+            <strong>自动归档</strong>
+            <small>在受支持的站点自动保存你打开的对话</small>
+          </span>
+        </label>
+
+        <label class="row">
+          <input type="checkbox" id="setSystem" />
+          <span>
+            <strong>保存 system prompt</strong>
+            <small>默认跳过，避免检索结果被系统提示词污染</small>
+          </span>
+        </label>
+
+        <label class="row column">
+          <span>
+            <strong>每个对话最多保留消息数</strong>
+            <small>超长对话按最新消息截断，0 表示不限制</small>
+          </span>
+          <input type="number" id="setMaxMessages" min="0" step="100" />
+        </label>
+
+        <div class="danger-zone">
+          <button type="button" id="wipeBtn" class="danger">清空全部数据</button>
+        </div>
+
+        <div class="dialog-actions">
+          <button value="done" class="primary">完成</button>
+        </div>
+      </form>
+    </dialog>
+
+    <input id="file" type="file" accept=".json,.jsonl,.txt,.md" hidden />
+    <div id="toast" class="toast" role="status"></div>
+    <script type="module" src="dashboard.js"></script>
+  </body>
+</html>
