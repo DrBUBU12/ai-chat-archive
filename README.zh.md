@@ -11,6 +11,12 @@
 - 导出：单个对话 Markdown、全量 JSON 备份，可再导入
 - 界面语言：中文 / English 随时切换
 
+## 界面截图
+
+![AI 对话档案侧边栏](docs/images/sidepanel.png)
+
+英文界面下的侧边栏，展示来自 ChatGPT、Gemini、DeepSeek、Google AI 等站点的归档记录。
+
 ## 安装（开发/自用）
 
 ```bash
@@ -48,6 +54,7 @@ chrome://extensions
 
 - 抓取依赖各站点自己的接口和 DOM，站点改版后可能失效。失效时先用「保存本页对话」兜底，细节见 [docs/ADAPTERS.zh.md](docs/ADAPTERS.zh.md)。
 - Google AI Overview 和 AI Mode 使用手动保存；AI Mode 只采集当前线程已渲染的问答，不读取其他线程。
+- Claude、X（Grok）、Meta AI 等平台暂未支持，是因为作者没有这些平台的账号，无法进行真实登录态测试；这是测试条件限制，并非技术上无法支持，欢迎大家提交 PR 增加适配支持（需在真实登录账号下测试通过）。
 - 不做标签、笔记、云同步（v1 范围）。
 
 ## 结构

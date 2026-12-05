@@ -11,6 +11,12 @@ Archive conversations scattered across web AI chat apps into a single, full-text
 - Export: Markdown per conversation, full JSON backup, and import back
 - Interface language: switch between Chinese and English at any time
 
+## Screenshot
+
+![AI Chat Archive side panel](docs/images/sidepanel.png)
+
+The side panel in English, showing conversations archived from ChatGPT, Gemini, DeepSeek, Google AI and other supported sites.
+
 ## Install (development / personal use)
 
 ```bash
@@ -48,6 +54,7 @@ Everything is stored in the extension's own IndexedDB database (`ai-chat-archive
 
 - Capture depends on each site's own APIs and DOM, so major site redesigns may break it. When that happens, use "Save this page" as a fallback; see [docs/ADAPTERS.md](docs/ADAPTERS.md) for details.
 - Google AI Overview and AI Mode are saved manually. AI Mode captures only rendered turns in the open thread, without fetching other threads.
+- Claude, X (Grok), Meta AI and similar platforms are not supported yet because the author does not have accounts there. This is a testing-access limitation, not a technical one; pull requests adding adapters (tested against a real logged-in account) are welcome.
 - No tags, notes, or cloud sync in v1.
 
 ## Structure
