@@ -185,3 +185,25 @@ test('normalizeCapture returns null when there is nothing to store', () => {
   assert.equal(normalizeCapture({ platform: 'kimi', messages: [{ role: 'user', content: '   ' }] }), null);
   assert.equal(normalizeCapture(null), null);
 });
+
+test('AI Mode keeps follow-ups in the same thread while separating threads and Overview', () => {
+  const base = { platform: 'google-ai-mode', title: 'Leaves', messages: [{ id: 'q1', role: 'user', content: 'Leaves' }, { id: 'a1', role: 'assistant', content: 'Green' }] };
+  const a = normalizeCapture({ ...base, url: 'https://www.google.com/search?udm=50&q=Leaves&mtid=thread1&mstk=old' });
+  const b = normalizeCapture({ ...base, title: 'Follow-up', url: 'https://www.google.com/search?udm=50&q=Follow-up&mtid=thread1&mstk=new' });
+  const c = normalizeCapture({ ...base, url: 'https://www.google.com/search?udm=50&q=Leaves&mtid=thread2' });
+  const overview = normalizeCapture({ ...base, platform: 'google-ai', url: 'https://www.google.com/search?q=Leaves' });
+  assert.equal(a.conversation.id, b.conversation.id);
+  assert.notEqual(a.conversation.id, c.conversation.id);
+  assert.notEqual(a.conversation.id, overview.conversation.id);
+});
+
+test('new providers retain conversation paths across query parameters and keep different chats separate', () => {
+  for (const [platform, origin, path] of [['chatgpt', 'https://chatgpt.com', '/c/'], ['gemini', 'https://gemini.google.com', '/app/']]) {
+    const base = { platform, messages: [{ role: 'user', content: 'Same question' }] };
+    const a = normalizeCapture({ ...base, url: origin + path + 'one?x=1' });
+    const b = normalizeCapture({ ...base, url: origin + path + 'one?x=2' });
+    const c = normalizeCapture({ ...base, url: origin + path + 'two' });
+    assert.equal(a.conversation.id, b.conversation.id);
+    assert.notEqual(a.conversation.id, c.conversation.id);
+  }
+});

@@ -60,7 +60,7 @@ export const MESSAGES = {
     'side.empty.search':
       '没有找到匹配的对话。<br />试试更短的关键词，或者换个说法。',
     'side.empty.none':
-      '还没有归档任何对话。<br />打开 DeepSeek / Kimi / 通义千问 / 豆包，<br />随便聊一句就会自动存进来。',
+      '还没有归档任何对话。<br />打开 ChatGPT / Gemini / DeepSeek / Kimi / 通义千问 / 豆包，<br />随便聊一句就会自动存进来。',
     'side.titleMatch': '标题命中',
     'side.noActiveTab': '没有活动标签页',
     'side.pageUnsupported': '这个页面不支持抓取，请在受支持的对话页面使用',
@@ -180,7 +180,7 @@ export const MESSAGES = {
     'side.export.title': 'Back up all data',
     'side.empty.search': 'No matching conversations.<br />Try a shorter keyword or a different phrasing.',
     'side.empty.none':
-      'Nothing archived yet.<br />Open DeepSeek / Kimi / Qwen / Doubao,<br />and any chat will be saved automatically.',
+      'Nothing archived yet.<br />Open ChatGPT / Gemini / DeepSeek / Kimi / Qwen / Doubao,<br />and any chat will be saved automatically.',
     'side.titleMatch': 'Title match',
     'side.noActiveTab': 'No active tab',
     'side.pageUnsupported': 'This page is not supported. Open a supported chat page.',

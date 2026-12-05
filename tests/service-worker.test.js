@@ -81,3 +81,31 @@ test('changing the UI language rebuilds the context menu and broadcasts the chan
     'expected a language-changed broadcast',
   );
 });
+
+test('context-menu excerpts are labelled with their chat provider or AI Mode thread', async () => {
+  await db.wipeAll();
+  for (const [platform, url] of [
+    ['chatgpt', 'https://chatgpt.com/uc/guest'],
+    ['gemini', 'https://gemini.google.com/app/gem'],
+    ['google-ai-mode', 'https://www.google.com/search?udm=50&q=Leaves&mtid=thread'],
+  ]) {
+    await contextMenu({ menuItemId: 'aikb-save-selection', selectionText: `${platform} excerpt` }, { url, title: platform });
+  }
+  const conversations = await db.getAllConversations();
+  assert.deepEqual(conversations.map(c => c.platform).sort(), ['chatgpt', 'gemini', 'google-ai-mode']);
+  assert.ok(conversations.some(c => c.id === 'google-ai-mode:thread:thread'));
+});
+
+test('new chat providers respect disabled automatic archiving while manual capture remains available', async () => {
+  await db.wipeAll();
+  await send({ type: 'settings:set', patch: { autoCapture: false } });
+  for (const platform of ['chatgpt', 'gemini']) {
+    const payload = { platform, url: `https://${platform}.example/c/test`, messages: [
+      { role: 'user', content: 'Question' }, { role: 'assistant', content: 'Answer' },
+    ] };
+    const auto = await send({ type: 'capture-dom-auto', payload });
+    assert.equal(auto.reason, 'auto-capture-disabled');
+    assert.equal((await send({ type: 'capture', payload })).ok, true);
+  }
+  assert.equal(await db.countMessages(), 4);
+});

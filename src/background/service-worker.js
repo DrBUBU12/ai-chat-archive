@@ -11,7 +11,7 @@ import * as db from './db.js';
 import { extractFromPayload } from '../shared/payload.js';
 import { tokenizeDocument } from '../shared/tokenize.js';
 import { buildBackup, conversationToMarkdown, conversationsToMarkdown } from '../shared/format.js';
-import { DEFAULT_SETTINGS } from '../shared/constants.js';
+import { DEFAULT_SETTINGS, platformFromHost } from '../shared/constants.js';
 import { t, setLanguage, normalizeLanguage } from '../shared/i18n.js';
 
 function notifyArchiveUpdated() {
@@ -68,9 +68,12 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== 'aikb-save-selection' || !info.selectionText) return;
   const settings = await getSettings();
-  const query = new URL(tab?.url || 'https://unknown').searchParams.get('q');
+  const pageUrl = new URL(tab?.url || 'https://unknown');
+  const query = pageUrl.searchParams.get('q');
+  const platform = pageUrl.hostname === 'www.google.com' && pageUrl.searchParams.get('udm') === '50'
+    ? 'google-ai-mode' : platformFromHost(pageUrl.hostname) || 'google-ai';
   const result = await ingestCapture({
-    platform: 'google-ai',
+    platform,
     source: 'manual',
     title: query || tab?.title || t('common.webExcerpt', null, settings.language),
     url: tab?.url || null,

@@ -4,7 +4,7 @@
 
 把散落在各家网页端的对话，在**本机**归档成一份可全文检索的档案。
 
-- 自动归档：DeepSeek、Kimi、通义千问、豆包
+- 自动归档：ChatGPT、Gemini、DeepSeek、Kimi、通义千问、豆包
 - 手动记录：Google 搜索页的 AI Overview / AI Mode（只在点「存入档案」时保存）
 - 纯本地：数据存在浏览器 IndexedDB 里，不经过任何服务器
 - 全文检索：中文分词 + 2-gram 混合，能搜到"记不清原词"的内容
@@ -25,10 +25,10 @@ chrome://extensions
 
 ## 使用
 
-1. 正常打开 DeepSeek / Kimi / 通义千问 / 豆包聊天，聊过的对话会自动存进本地库。
+1. 正常打开 ChatGPT / Gemini / DeepSeek / Kimi / 通义千问 / 豆包聊天，聊过的对话会自动存进本地库。
 2. 在侧边栏输入关键词，结果按对话聚合，点一条会跳到原始页面（导入的对话则在全页里打开）。
 3. 某个页面自动抓不到时，点侧边栏底部「保存本页对话」，用页面 DOM 兜底抓一次。
-4. Google 搜索结果里的 AI 回答：点右下角「存入档案」。
+4. Google AI Overview 或 AI Mode：点右下角「存入档案」。AI Mode 会保存当前线程已渲染的全部问答；追问后再次保存即可更新。
 
 ### 切换语言
 
@@ -47,7 +47,7 @@ chrome://extensions
 ## 已知限制
 
 - 抓取依赖各站点自己的接口和 DOM，站点改版后可能失效。失效时先用「保存本页对话」兜底，细节见 [docs/ADAPTERS.zh.md](docs/ADAPTERS.zh.md)。
-- Google AI 不是对话产品，没有可回填的历史，只能记录你点按钮那一刻的内容。
+- Google AI Overview 和 AI Mode 使用手动保存；AI Mode 只采集当前线程已渲染的问答，不读取其他线程。
 - 不做标签、笔记、云同步（v1 范围）。
 
 ## 结构
@@ -66,3 +66,5 @@ tests/            node --test
 打包分享：`npm run package`
 
 自动抓取只覆盖网站已经加载、渲染的文本；超长对话需要滚动加载。
+
+ChatGPT 访客对话刷新后可能从网站消失，已存入本地档案的文本仍然保留。本轮未实测登录态 ChatGPT 历史会话。

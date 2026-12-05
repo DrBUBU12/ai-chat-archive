@@ -192,7 +192,14 @@ export function normalizeCapture(payload, options = {}) {
   //   4. a hash of the query-less URL, then the title, then the first message
   const pathKey = urlPathKey(payload.url);
   let conversationId;
-  if (pathKey) {
+  if (platform === 'google-ai-mode') {
+    // Unlike Overview's query buckets, follow-ups belong to one AI Mode
+    // thread. Google keeps mtid across follow-ups while mstk rotates.
+    let threadId;
+    try { threadId = new URL(payload.url).searchParams.get('mtid'); } catch { /* imports may omit URL */ }
+    const firstQuery = messages.find((m) => m.role === 'user')?.content || payload.title || messages[0].content;
+    conversationId = `${platform}:${platformConvId || (threadId ? `thread:${threadId}` : `q:${hashString(firstQuery)}`)}`;
+  } else if (pathKey) {
     conversationId = `${platform}:${pathKey}`;
   } else if (platformConvId) {
     conversationId = `${platform}:${platformConvId}`;

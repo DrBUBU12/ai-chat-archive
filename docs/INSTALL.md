@@ -37,6 +37,6 @@ This produces `dist/ai-chat-archive-vX.Y.Z.zip`. The recipient should:
 | `tabs` | Read the current tab for "Save this page" and open original conversations |
 | `contextMenus` | "Save to AI Chat Archive" in the text-selection context menu |
 | `unlimitedStorage` | Store many conversations in IndexedDB |
-| `host_permissions` | Inject capture scripts on the four chat sites and the button on Google search pages |
+| `host_permissions` | Inject capture scripts on the six chat sites and the button on Google search pages |
 
 The extension does not read cookies and sends no network requests to third parties; all data stays on your machine.

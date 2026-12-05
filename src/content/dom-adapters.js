@@ -48,6 +48,29 @@
         const key = node.getAttribute('data-archer-id');
         messages.push({ role, content, id: key ? `dom:${key}` : `dom:${messages.length}` });
       }
+    } else if (platform === 'chatgpt') {
+      for (const node of doc.querySelectorAll('[data-message-author-role], [data-conversation-transcript] [data-message-role]')) {
+        const role = node.getAttribute('data-message-author-role') || node.getAttribute('data-message-role');
+        if (role !== 'user' && role !== 'assistant') continue;
+        const body = node.querySelector(role === 'user'
+          ? '[data-user-message-copy], .whitespace-pre-wrap'
+          : '[data-assistant-markdown-root], .markdown');
+        const key = node.getAttribute('data-message-id') || node.id;
+        add(role, body, key ? `dom:chatgpt:${key}` : null);
+      }
+    } else if (platform === 'gemini') {
+      for (const node of doc.querySelectorAll('user-query, model-response')) {
+        const role = node.matches('user-query') ? 'user' : 'assistant';
+        // Query text also contains a screen-reader duplicate ("You said ...").
+        const parts = [...node.querySelectorAll(role === 'user'
+          ? '.query-text-line' : 'message-content .markdown')];
+        const content = parts.map(text).filter(Boolean).join('\n\n');
+        if (!content) continue;
+        const key = role === 'user'
+          ? node.querySelector('.query-content[id]')?.id
+          : node.querySelector('message-content[id]')?.id;
+        messages.push({ role, content, id: key ? `dom:gemini:${key}` : `dom:${messages.length}` });
+      }
     } else if (platform === 'doubao') {
       for (const node of doc.querySelectorAll('[data-testid="message_content"]')) {
         const role = node.closest('[data-message-role]')?.getAttribute('data-message-role');
@@ -63,9 +86,31 @@
     return { messages, title: messages.find((m) => m.role === 'user')?.content.slice(0, 80) || title || null };
   }
 
+  function readGoogleMode(doc = document) {
+    const messages = [];
+    // The root contains successive prompts and response columns in DOM order.
+    // Restrict extraction to this root: the thread list is outside it.
+    const root = doc.querySelector('[data-xid="aim-mars-turn-root"]');
+    if (root) {
+      for (const node of root.querySelectorAll('[jsname="eFVkfb"], [data-scope-id="turn"] [data-container-id="main-col"]')) {
+        const role = node.matches('[jsname="eFVkfb"]') ? 'user' : 'assistant';
+        const body = node.cloneNode(true);
+        body.querySelectorAll('[data-ignore-copy], [data-subtree="aimba"], [data-suuid], [aria-hidden="true"], [hidden], button, [role="button"], script, style').forEach((n) => n.remove());
+        body.querySelectorAll('[style]').forEach((n) => {
+          if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(n.getAttribute('style'))) n.remove();
+        });
+        body.querySelectorAll('br').forEach((n) => n.replaceWith('\n'));
+        body.querySelectorAll('p, li, h1, h2, h3, h4, [role="heading"], tr, pre').forEach((n) => { n.prepend('\n'); n.append('\n'); });
+        const content = text(body).replace(/\[Highlight (?:start|end)\]\s*/g, '').replace(/\n{3,}/g, '\n\n').trim();
+        if (content) messages.push({ role, content, id: `dom:google-mode:${messages.length}` });
+      }
+    }
+    return { messages, title: messages.find((m) => m.role === 'user')?.content.slice(0, 80) || null };
+  }
+
   function readGoogle(doc = document) {
     const answerText = (node) => text(node).replace(/\[Highlight (?:start|end)\]\s*/g, '');
-    const markers = /^(AI Overview|AI 概览|AI 摘要|AI Mode|AI 模式)$/i;
+    const markers = /^(AI Overview|AI 概览|AI 摘要)$/i;
     for (const heading of doc.querySelectorAll('[role="heading"], h1, h2, h3, strong')) {
       if (!markers.test(text(heading))) continue;
       // Current Google overview bounds are explicit; never fall back to SERP text.
@@ -84,5 +129,5 @@
     return '';
   }
 
-  globalThis.__AIKB_DOM_ADAPTERS__ = { read, readGoogle };
+  globalThis.__AIKB_DOM_ADAPTERS__ = { read, readGoogle, readGoogleMode };
 })();

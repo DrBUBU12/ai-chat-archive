@@ -1,7 +1,6 @@
 /**
- * Google search pages: AI Overview / AI Mode are not conversation products
- * with backfillable history, and search volume is enormous. So we never
- * auto-capture here — we inject one button, and only what you click is stored.
+ * Google AI Overview / AI Mode: explicit manual capture only. AI Mode saves
+ * every rendered turn in the current thread, without scraping the thread list.
  *
  * Content scripts cannot import ES modules, so the few button / toast strings
  * are duplicated here instead of using shared/i18n.js.
@@ -15,7 +14,7 @@
     zh: {
       saveButton: '存入档案',
       saveButtonTitle: '把当前 AI 回答存进本地档案',
-      noOverview: '未找到 AI 概览，请先展开 AI 回答，或选中需要保存的文字',
+      noOverview: '未找到 AI 概览或 AI Mode 对话，请先展开 AI 回答，或选中需要保存的文字',
       savedSelection: '已保存选中的内容',
       savedAnswer: '已保存这次 AI 回答',
       saveFailed: '保存失败：{error}',
@@ -24,7 +23,7 @@
     en: {
       saveButton: 'Save to archive',
       saveButtonTitle: 'Save this AI answer to the local archive',
-      noOverview: 'No AI Overview found. Expand the AI answer or select the text to save.',
+      noOverview: 'No AI Overview or AI Mode conversation found. Expand the AI answer or select the text to save.',
       savedSelection: 'Selection saved',
       savedAnswer: 'AI answer saved',
       saveFailed: 'Save failed: {error}',
@@ -89,28 +88,37 @@
     }, 2200);
   }
 
+  function extractDom() {
+    const adapters = globalThis.__AIKB_DOM_ADAPTERS__;
+    const mode = new URL(location.href).searchParams.get('udm') === '50'
+      || !!document.querySelector('[data-xid="aim-mars-turn-root"]');
+    const query = currentQuery();
+    const selection = String(window.getSelection?.() || '').trim();
+    const chat = mode ? adapters.readGoogleMode() : null;
+    const answer = mode ? '' : adapters.readGoogle();
+    return {
+      platform: mode ? 'google-ai-mode' : 'google-ai',
+      source: 'manual',
+      title: chat?.title || query || 'Google AI',
+      url: location.href,
+      messages: selection ? [{ role: 'assistant', content: selection }] : mode ? chat.messages : answer ? [
+        ...(query ? [{ id: 'query', role: 'user', content: query }] : []),
+        { id: 'answer', role: 'assistant', content: answer },
+      ] : [],
+    };
+  }
+
   async function save() {
     const selection = String(window.getSelection?.() || '').trim();
-    const query = currentQuery();
-    const aiText = selection || globalThis.__AIKB_DOM_ADAPTERS__.readGoogle();
-
-    if (!aiText) {
+    const payload = extractDom();
+    if (!payload.messages.length || (!selection && payload.messages.at(-1).role !== 'assistant')) {
       toast(tt('noOverview'), true);
       return;
     }
 
     const result = await chrome.runtime.sendMessage({
       type: 'capture',
-      payload: {
-        platform: 'google-ai',
-        source: 'manual',
-        title: query || 'Google AI',
-        url: location.href,
-        messages: [
-          ...(query ? [{ id: 'query', role: 'user', content: query }] : []),
-          { id: 'answer', role: 'assistant', content: aiText },
-        ],
-      },
+      payload,
     });
 
     if (result?.ok) {
@@ -152,7 +160,15 @@
     document.body.appendChild(saveButton);
   }
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === 'extract-dom') {
+      sendResponse({ ok: true, ...extractDom() });
+      return false;
+    }
+    if (message?.type === 'ping') {
+      sendResponse({ ok: true, platform: extractDom().platform });
+      return false;
+    }
     if (message?.type !== 'language-changed') return;
     language = message.language === 'en' ? 'en' : 'zh';
     updateButton();

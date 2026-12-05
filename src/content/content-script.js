@@ -1,5 +1,5 @@
 /**
- * Isolated-world content script for the four auto-captured providers.
+ * Isolated-world content script for auto-captured chat providers.
  *
  * Responsibilities
  *   1. Relay raw network payloads from capture-main.js to the service worker.
@@ -24,6 +24,8 @@
     'www.tongyi.com': 'qwen',
     'www.doubao.com': 'doubao',
     'doubao.com': 'doubao',
+    'chatgpt.com': 'chatgpt',
+    'gemini.google.com': 'gemini',
   };
 
   const platform = HOST_PLATFORM[location.hostname] || null;

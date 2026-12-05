@@ -38,6 +38,6 @@ npm run package
 | `tabs` | 读取当前标签页以「保存本页对话」、打开原始对话 |
 | `contextMenus` | 划词右键「存到 AI 对话档案」 |
 | `unlimitedStorage` | IndexedDB 里存大量对话 |
-| `host_permissions` | 在 4 个对话站点注入抓取脚本、在 Google 搜索页注入按钮 |
+| `host_permissions` | 在 6 个对话站点注入抓取脚本、在 Google 搜索页注入按钮 |
 
 扩展不读取 cookie、不发送任何网络请求到第三方，所有数据留在本机。

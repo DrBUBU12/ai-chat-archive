@@ -5,6 +5,14 @@
  * Actual content-script injection is declared in manifest.json.
  */
 export const PLATFORMS = {
+  chatgpt: {
+    id: 'chatgpt', label: 'ChatGPT', short: 'GPT', color: '#10846a',
+    hosts: ['chatgpt.com'],
+  },
+  gemini: {
+    id: 'gemini', label: 'Gemini', short: 'GM', color: '#4285f4',
+    hosts: ['gemini.google.com'],
+  },
   deepseek: {
     id: 'deepseek',
     label: 'DeepSeek',
@@ -48,6 +56,10 @@ export const PLATFORMS = {
     color: '#6b7280',
     hosts: [],
     manualOnly: true,
+  },
+  'google-ai-mode': {
+    id: 'google-ai-mode', label: 'Google AI Mode', short: 'AI', color: '#1a73e8',
+    hosts: [], manualOnly: true,
   },
 };
 

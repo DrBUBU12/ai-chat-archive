@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 Archive conversations scattered across web AI chat apps into a single, full-text-searchable archive **on your own machine**.
 
-- Auto-archive: DeepSeek, Kimi, Qwen, Doubao
+- Auto-archive: ChatGPT, Gemini, DeepSeek, Kimi, Qwen, Doubao
 - Manual capture: AI Overview / AI Mode on Google search pages (saved only when you click "Save to archive")
 - Fully local: data lives in the browser's IndexedDB; nothing is sent to any server
 - Full-text search: Chinese tokenization plus a 2-gram hybrid, so you can find content even when you forget the exact wording
@@ -25,10 +25,10 @@ Clicking the toolbar icon opens the **side panel** for quick search; click "Full
 
 ## Usage
 
-1. Open DeepSeek / Kimi / Qwen / Doubao as usual. Conversations are archived locally as you chat.
+1. Open ChatGPT / Gemini / DeepSeek / Kimi / Qwen / Doubao as usual. Conversations are archived locally as you chat.
 2. Type keywords in the side panel; results are grouped by conversation. Click one to jump to the original page (imported conversations open in the dashboard).
 3. If a page is not captured automatically, click "Save this page" at the bottom of the side panel to fall back to a DOM scrape.
-4. For AI answers on Google search results, click "Save to archive" in the bottom-right corner.
+4. For Google AI Overview or AI Mode, click "Save to archive" in the bottom-right corner. AI Mode saves all rendered turns in the current thread; save again after a follow-up to update it.
 
 ### Switching language
 
@@ -47,7 +47,7 @@ Everything is stored in the extension's own IndexedDB database (`ai-chat-archive
 ## Known limitations
 
 - Capture depends on each site's own APIs and DOM, so major site redesigns may break it. When that happens, use "Save this page" as a fallback; see [docs/ADAPTERS.md](docs/ADAPTERS.md) for details.
-- Google AI is not a conversation product and has no backfillable history; it only records what was on the page when you clicked the button.
+- Google AI Overview and AI Mode are saved manually. AI Mode captures only rendered turns in the open thread, without fetching other threads.
 - No tags, notes, or cloud sync in v1.
 
 ## Structure
@@ -66,3 +66,5 @@ Run tests: run `npm ci` to install dev dependencies, then `npm test`.\
 Package for sharing: `npm run package`
 
 Automatic capture only covers text the site has already loaded and rendered; very long conversations may need scrolling to load.
+
+ChatGPT guest conversations may disappear from the website after a refresh; text already archived locally remains available. Logged-in ChatGPT history was not verified in this acceptance run.

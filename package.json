@@ -1,9 +1,9 @@
 {
   "name": "ai-chat-archive",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Chromium extension that archives and full-text searches your AI chat history across DeepSeek, Kimi, Qwen, Doubao and Google AI.",
+  "description": "Chromium extension that locally archives and searches chats across ChatGPT, Gemini, DeepSeek, Kimi, Qwen, Doubao and Google AI.",
   "scripts": {
     "test": "node --test tests/",
     "package": "bash scripts/package.sh"

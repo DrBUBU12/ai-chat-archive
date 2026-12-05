@@ -6,4 +6,4 @@ artifacts/
 
 # Local-only development notes and test evidence.
 history.md
-docs/TEST-REPORT.md
+docs/TEST-REPORT*.md
