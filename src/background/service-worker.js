@@ -12,9 +12,42 @@ import { extractFromPayload } from '../shared/payload.js';
 import { tokenizeDocument } from '../shared/tokenize.js';
 import { buildBackup, conversationToMarkdown, conversationsToMarkdown } from '../shared/format.js';
 import { DEFAULT_SETTINGS } from '../shared/constants.js';
+import { t, setLanguage, normalizeLanguage } from '../shared/i18n.js';
 
 function notifyArchiveUpdated() {
   chrome.runtime.sendMessage({ type: 'archive-updated' }).catch(() => {});
+}
+
+/* ------------------------------------------------------------- language */
+
+// Keep the worker's module language in sync for context-menu / error text.
+getSettings()
+  .then((settings) => setLanguage(settings.language))
+  .catch(() => {});
+
+function syncContextMenu(language) {
+  if (!chrome.contextMenus?.removeAll) return;
+  const lang = normalizeLanguage(language);
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: 'aikb-save-selection',
+      title: t('context.saveSelection', null, lang),
+      contexts: ['selection'],
+    });
+  });
+}
+
+async function broadcastLanguage(language) {
+  const message = { type: 'language-changed', language };
+  chrome.runtime.sendMessage(message).catch(() => {});
+  try {
+    const tabs = await chrome.tabs.query({ url: 'https://www.google.com/*' });
+    for (const tab of tabs || []) {
+      if (tab.id) chrome.tabs.sendMessage(tab.id, message).catch(() => {});
+    }
+  } catch {
+    // tabs API is unavailable in tests / restricted contexts.
+  }
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -27,22 +60,19 @@ chrome.runtime.onInstalled.addListener(async () => {
     // sidePanel is unavailable on older Chromium; the dashboard still works.
   }
 
-  chrome.contextMenus?.removeAll?.(() => {
-    chrome.contextMenus.create({
-      id: 'aikb-save-selection',
-      title: '存到 AI 对话档案',
-      contexts: ['selection'],
-    });
-  });
+  const settings = await getSettings();
+  setLanguage(settings.language);
+  syncContextMenu(settings.language);
 });
 
 chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== 'aikb-save-selection' || !info.selectionText) return;
+  const settings = await getSettings();
   const query = new URL(tab?.url || 'https://unknown').searchParams.get('q');
   const result = await ingestCapture({
     platform: 'google-ai',
     source: 'manual',
-    title: query || tab?.title || '网页摘录',
+    title: query || tab?.title || t('common.webExcerpt', null, settings.language),
     url: tab?.url || null,
     messages: [{ role: 'assistant', content: info.selectionText }],
   });
@@ -60,13 +90,14 @@ function openDashboard() {
 
 async function handleExport(message) {
   const kind = message.kind || 'backup';
+  const settings = await getSettings();
   if (kind === 'conversation-markdown') {
     const entry = await getConversationWithMessages(message.conversationId);
-    if (!entry) throw new Error('对话不存在');
+    if (!entry) throw new Error(t('error.conversationNotFound', null, settings.language));
     return {
       filename: `${entry.conversation.title || 'conversation'}.md`,
       mime: 'text/markdown',
-      content: conversationToMarkdown(entry.conversation, entry.messages),
+      content: conversationToMarkdown(entry.conversation, entry.messages, settings.language),
     };
   }
 
@@ -81,7 +112,7 @@ async function handleExport(message) {
     return {
       filename: `ai-chat-archive-${new Date().toISOString().slice(0, 10)}.md`,
       mime: 'text/markdown',
-      content: conversationsToMarkdown(entries),
+      content: conversationsToMarkdown(entries, settings.language),
     };
   }
 
@@ -95,7 +126,8 @@ async function handleExport(message) {
 }
 
 async function handleImport(message) {
-  const parsed = parseImportFile(message.text, message.filename || 'import');
+  const settings = await getSettings();
+  const parsed = parseImportFile(message.text, message.filename || 'import', settings.language);
 
   if (parsed.mode === 'backup') {
     const conversations = parsed.backup.conversations || [];
@@ -201,8 +233,15 @@ async function handleMessage(message) {
     case 'settings:get':
       return { ok: true, settings: await getSettings() };
 
-    case 'settings:set':
-      return { ok: true, settings: await updateSettings(message.patch || {}) };
+    case 'settings:set': {
+      const settings = await updateSettings(message.patch || {});
+      if (message.patch?.language) {
+        setLanguage(settings.language);
+        syncContextMenu(settings.language);
+        await broadcastLanguage(settings.language);
+      }
+      return { ok: true, settings };
+    }
 
     case 'export':
       return { ok: true, ...(await handleExport(message)) };
@@ -214,10 +253,13 @@ async function handleMessage(message) {
       openDashboard();
       return { ok: true };
 
-    case 'wipe':
+    case 'wipe': {
+      const current = await getSettings();
       await db.wipeAll();
-      await db.setMeta('settings', DEFAULT_SETTINGS);
-      return { ok: true };
+      const settings = { ...DEFAULT_SETTINGS, language: current.language };
+      await db.setMeta('settings', settings);
+      return { ok: true, settings };
+    }
 
     default:
       return { ok: false, error: `unknown message type: ${message?.type}` };
@@ -225,7 +267,7 @@ async function handleMessage(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === 'archive-updated') return false;
+  if (message?.type === 'archive-updated' || message?.type === 'language-changed') return false;
   handleMessage(message, sender)
     .then((result) => {
       sendResponse(result);

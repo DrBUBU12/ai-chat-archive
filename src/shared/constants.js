@@ -70,6 +70,7 @@ export const DEFAULT_SETTINGS = {
   showFloatingButton: true,
   captureSystemPrompts: false,
   maxMessagesPerConversation: 5000,
+  language: 'zh',
 };
 
 export const DB_NAME = 'ai-chat-archive';

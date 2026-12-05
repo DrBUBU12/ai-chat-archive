@@ -1,6 +1,16 @@
 import { highlight } from '../shared/search.js';
 import { platformById } from '../shared/constants.js';
 import { formatDate } from '../shared/format.js';
+import {
+  t,
+  tCount,
+  setLanguage,
+  normalizeLanguage,
+  localizeDocument,
+  htmlLang,
+  platformLabel,
+  titleOrFallback,
+} from '../shared/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,6 +20,7 @@ const state = {
   mode: 'recent',
   platforms: [],
   busy: false,
+  language: 'zh',
 };
 
 const send = (message) =>
@@ -17,6 +28,33 @@ const send = (message) =>
     ok: false,
     error: String(error?.message || error),
   }));
+
+/* ---------------------------------------------------------------- language */
+
+function applyLanguage(language) {
+  state.language = setLanguage(language);
+  document.documentElement.lang = htmlLang(state.language);
+  localizeDocument();
+  updateLanguageButton();
+}
+
+function updateLanguageButton() {
+  const button = $('langToggle');
+  button.textContent = state.language === 'zh' ? 'EN' : '中';
+  button.title = t('language.toggleTitle');
+  button.setAttribute('aria-label', t('language.toggleTitle'));
+}
+
+async function changeLanguage(language) {
+  const result = await send({ type: 'settings:set', patch: { language } });
+  if (!result?.ok) {
+    toast(result?.error || t('common.loadFailed'), true);
+    return;
+  }
+  applyLanguage(result.settings?.language || language);
+  await refreshPlatforms();
+  await runSearch();
+}
 
 /* ------------------------------------------------------------------ toast */
 
@@ -42,7 +80,7 @@ function makeBadge(platform) {
   dot.className = 'dot';
   dot.style.background = meta.color;
   span.append(dot, document.createTextNode(meta.short));
-  span.title = meta.label;
+  span.title = platformLabel(platform);
   return span;
 }
 
@@ -64,7 +102,7 @@ function renderChips() {
 
   const all = document.createElement('button');
   all.className = 'chip';
-  all.textContent = '全部';
+  all.textContent = t('common.all');
   all.setAttribute('aria-pressed', String(state.platform === null));
   all.addEventListener('click', () => {
     state.platform = null;
@@ -74,10 +112,9 @@ function renderChips() {
   nav.append(all);
 
   for (const id of state.platforms) {
-    const meta = platformById(id);
     const chip = document.createElement('button');
     chip.className = 'chip';
-    chip.textContent = meta.label;
+    chip.textContent = platformLabel(id);
     chip.setAttribute('aria-pressed', String(state.platform === id));
     chip.addEventListener('click', () => {
       state.platform = state.platform === id ? null : id;
@@ -95,9 +132,7 @@ function renderHits(hits, { withSnippets }) {
   if (!hits.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.innerHTML = state.query
-      ? '没有找到匹配的对话。<br />试试更短的关键词，或者换个说法。'
-      : '还没有归档任何对话。<br />打开 DeepSeek / Kimi / 通义千问 / 豆包，<br />随便聊一句就会自动存进来。';
+    empty.innerHTML = state.query ? t('side.empty.search') : t('side.empty.none');
     root.append(empty);
     return;
   }
@@ -114,15 +149,15 @@ function renderHits(hits, { withSnippets }) {
 
     const title = document.createElement('div');
     title.className = 'hit-title';
-    appendHighlighted(title, conversation.title || '未命名对话', state.query);
+    appendHighlighted(title, titleOrFallback(conversation.title), state.query);
     head.append(title);
     article.append(head);
 
     const meta = document.createElement('div');
     meta.className = 'hit-meta';
-    meta.append(document.createTextNode(formatDate(conversation.updatedAt) || '未知时间'));
+    meta.append(document.createTextNode(formatDate(conversation.updatedAt) || t('common.unknownTime')));
     meta.append(document.createTextNode('·'));
-    meta.append(document.createTextNode(`${conversation.messageCount || 0} 条`));
+    meta.append(document.createTextNode(tCount('common.messagesShort', conversation.messageCount || 0)));
     article.append(meta);
 
     if (withSnippets && hit.matches?.length) {
@@ -131,7 +166,7 @@ function renderHits(hits, { withSnippets }) {
         p.className = 'snippet';
         const tag = document.createElement('span');
         tag.className = 'role-tag';
-        tag.textContent = match.role === 'user' ? '我' : 'AI';
+        tag.textContent = match.role === 'user' ? t('common.me') : t('common.ai');
         p.append(tag);
         appendHighlighted(p, match.snippet || '', state.query);
         article.append(p);
@@ -139,7 +174,7 @@ function renderHits(hits, { withSnippets }) {
     } else if (hit.titleHit) {
       const p = document.createElement('p');
       p.className = 'snippet faint';
-      p.textContent = '标题命中';
+      p.textContent = t('side.titleMatch');
       article.append(p);
     }
 
@@ -185,10 +220,10 @@ async function runRecent() {
     options: { limit: 30, platform: state.platform },
   });
   if (!result?.ok) {
-    toast(result?.error || '读取失败', true);
+    toast(result?.error || t('common.loadFailed'), true);
     return;
   }
-  $('meta').textContent = result.total ? `共 ${result.total} 个对话` : '';
+  $('meta').textContent = result.total ? tCount('common.conversations', result.total) : '';
   renderHits(
     result.conversations.map((conversation) => ({
       conversation,
@@ -208,7 +243,7 @@ async function runSearch() {
 
   state.mode = 'search';
   const meta = $('meta');
-  meta.textContent = '搜索中…';
+  meta.textContent = t('common.searching');
 
   const result = await send({
     type: 'search',
@@ -218,13 +253,15 @@ async function runSearch() {
 
   if (!result?.ok) {
     meta.textContent = '';
-    toast(result?.error || '搜索失败', true);
+    toast(result?.error || t('common.searchFailed'), true);
     return;
   }
 
   meta.textContent = result.total
-    ? `${result.total} 个对话命中${result.total > result.hits.length ? `，显示前 ${result.hits.length} 个` : ''}`
-    : '没有命中';
+    ? result.total > result.hits.length
+      ? tCount('search.hitsShown', result.total, { shown: result.hits.length })
+      : tCount('search.hits', result.total)
+    : t('common.noHits');
   renderHits(result.hits, { withSnippets: true });
 }
 
@@ -240,23 +277,22 @@ async function saveCurrentPage() {
   if (state.busy) return;
   state.busy = true;
   const button = $('saveCurrent');
-  const original = button.textContent;
   button.disabled = true;
-  button.innerHTML = '<span class="spinner"></span> 读取页面…';
+  button.innerHTML = `<span class="spinner"></span> ${t('side.saveCurrent.reading')}`;
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id) throw new Error('没有活动标签页');
+    if (!tab?.id) throw new Error(t('side.noActiveTab'));
 
     const extracted = await chrome.tabs
       .sendMessage(tab.id, { type: 'extract-dom' })
       .catch(() => null);
 
     if (!extracted?.ok) {
-      throw new Error('这个页面不支持抓取，请在受支持的对话页面使用');
+      throw new Error(t('side.pageUnsupported'));
     }
     if (!extracted.messages?.length) {
-      throw new Error('页面上没识别出对话内容，试试先滚动加载完整对话');
+      throw new Error(t('side.noMessages'));
     }
 
     const result = await send({
@@ -270,9 +306,9 @@ async function saveCurrentPage() {
       },
     });
 
-    if (!result?.ok) throw new Error(result?.error || '保存失败');
+    if (!result?.ok) throw new Error(result?.error || t('common.saveFailed'));
 
-    toast(`已保存：新增 ${result.inserted} 条，共 ${result.total} 条`);
+    toast(t('side.saved', { inserted: result.inserted, total: result.total }));
     await refreshPlatforms();
     if (state.mode === 'recent') await runRecent();
   } catch (error) {
@@ -280,7 +316,7 @@ async function saveCurrentPage() {
   } finally {
     state.busy = false;
     button.disabled = false;
-    button.textContent = original;
+    button.textContent = t('side.saveCurrent');
   }
 }
 
@@ -297,24 +333,24 @@ function download(filename, content, mime) {
 async function exportAll() {
   const result = await send({ type: 'export', kind: 'backup' });
   if (!result?.ok) {
-    toast(result?.error || '导出失败', true);
+    toast(result?.error || t('common.exportFailed'), true);
     return;
   }
   download(result.filename, result.content, result.mime);
-  toast('备份已导出');
+  toast(t('common.backupExported'));
 }
 
 async function importFile(file) {
   const text = await file.text();
   const result = await send({ type: 'import', text, filename: file.name });
   if (!result?.ok) {
-    toast(result?.error || '导入失败', true);
+    toast(result?.error || t('common.importFailed'), true);
     return;
   }
   const summary =
     result.mode === 'backup'
-      ? `恢复 ${result.conversations} 个对话 / ${result.messages} 条消息`
-      : `导入 ${result.conversations} 个对话，新增 ${result.inserted} 条消息`;
+      ? t('import.restored', { conversations: result.conversations, messages: result.messages })
+      : t('import.imported', { conversations: result.conversations, inserted: result.inserted });
   toast(summary);
   await refreshPlatforms();
   await runSearch();
@@ -323,7 +359,16 @@ async function importFile(file) {
 /* ------------------------------------------------------------------- wire */
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type !== 'archive-updated') return;
+  if (!message) return;
+  if (message.type === 'language-changed') {
+    const next = normalizeLanguage(message.language);
+    if (next !== state.language) {
+      applyLanguage(next);
+      refreshPlatforms().then(runSearch).catch((error) => toast(error.message, true));
+    }
+    return;
+  }
+  if (message.type !== 'archive-updated') return;
   refreshPlatforms().then(runSearch).catch((error) => toast(error.message, true));
 });
 
@@ -338,6 +383,10 @@ $('q').addEventListener('keydown', (event) => {
     state.query = '';
     runRecent();
   }
+});
+
+$('langToggle').addEventListener('click', () => {
+  changeLanguage(state.language === 'zh' ? 'en' : 'zh').catch((error) => toast(error.message, true));
 });
 
 $('saveCurrent').addEventListener('click', saveCurrentPage);
@@ -365,6 +414,8 @@ document.addEventListener('keydown', (event) => {
 });
 
 (async function init() {
+  const settings = await send({ type: 'settings:get' });
+  applyLanguage(settings?.ok ? settings.settings.language : 'zh');
   await refreshPlatforms();
   await runRecent();
   $('q').focus();

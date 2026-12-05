@@ -2,11 +2,58 @@
  * Google search pages: AI Overview / AI Mode are not conversation products
  * with backfillable history, and search volume is enormous. So we never
  * auto-capture here — we inject one button, and only what you click is stored.
+ *
+ * Content scripts cannot import ES modules, so the few button / toast strings
+ * are duplicated here instead of using shared/i18n.js.
  */
 
 (() => {
   if (window.__AIKB_GOOGLE__) return;
   window.__AIKB_GOOGLE__ = true;
+
+  const STRINGS = {
+    zh: {
+      saveButton: '存入档案',
+      saveButtonTitle: '把当前 AI 回答存进本地档案',
+      noOverview: '未找到 AI 概览，请先展开 AI 回答，或选中需要保存的文字',
+      savedSelection: '已保存选中的内容',
+      savedAnswer: '已保存这次 AI 回答',
+      saveFailed: '保存失败：{error}',
+      unknownError: '未知错误',
+    },
+    en: {
+      saveButton: 'Save to archive',
+      saveButtonTitle: 'Save this AI answer to the local archive',
+      noOverview: 'No AI Overview found. Expand the AI answer or select the text to save.',
+      savedSelection: 'Selection saved',
+      savedAnswer: 'AI answer saved',
+      saveFailed: 'Save failed: {error}',
+      unknownError: 'Unknown error',
+    },
+  };
+
+  let language = 'zh';
+  let saveButton = null;
+
+  function tt(key, vars) {
+    const dict = STRINGS[language] || STRINGS.zh;
+    const template = dict[key] ?? STRINGS.zh[key] ?? key;
+    if (!vars) return template;
+    return template.replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+    );
+  }
+
+  async function loadLanguage() {
+    try {
+      const result = await chrome.runtime.sendMessage({ type: 'settings:get' });
+      if (result?.ok) {
+        language = result.settings?.language === 'en' ? 'en' : 'zh';
+      }
+    } catch {
+      // Service worker asleep or extension reloading; keep the default.
+    }
+  }
 
   function currentQuery() {
     const fromUrl = new URL(location.href).searchParams.get('q');
@@ -48,7 +95,7 @@
     const aiText = selection || globalThis.__AIKB_DOM_ADAPTERS__.readGoogle();
 
     if (!aiText) {
-      toast('未找到 AI 概览，请先展开 AI 回答，或选中需要保存的文字', true);
+      toast(tt('noOverview'), true);
       return;
     }
 
@@ -67,20 +114,24 @@
     });
 
     if (result?.ok) {
-      toast(selection ? '已保存选中的内容' : '已保存这次 AI 回答');
+      toast(selection ? tt('savedSelection') : tt('savedAnswer'));
     } else {
-      toast('保存失败：' + (result?.error || '未知错误'), true);
+      toast(tt('saveFailed', { error: result?.error || tt('unknownError') }), true);
     }
+  }
+
+  function updateButton() {
+    if (!saveButton) return;
+    saveButton.title = tt('saveButtonTitle');
+    saveButton.textContent = tt('saveButton');
   }
 
   function mount() {
     if (document.getElementById('aikb-save-button')) return;
-    const button = document.createElement('button');
-    button.id = 'aikb-save-button';
-    button.type = 'button';
-    button.title = '把当前 AI 回答存进本地档案';
-    button.textContent = '存入档案';
-    button.style.cssText = [
+    saveButton = document.createElement('button');
+    saveButton.id = 'aikb-save-button';
+    saveButton.type = 'button';
+    saveButton.style.cssText = [
       'position:fixed',
       'right:20px',
       'bottom:20px',
@@ -94,21 +145,35 @@
       'color:#fff',
       'box-shadow:0 6px 18px rgba(26,115,232,.35)',
     ].join(';');
-    button.addEventListener('click', () => {
-      save().catch((error) => toast('保存失败：' + error.message, true));
+    updateButton();
+    saveButton.addEventListener('click', () => {
+      save().catch((error) => toast(tt('saveFailed', { error: error.message }), true));
     });
-    document.body.appendChild(button);
+    document.body.appendChild(saveButton);
+  }
+
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.type !== 'language-changed') return;
+    language = message.language === 'en' ? 'en' : 'zh';
+    updateButton();
+  });
+
+  async function init() {
+    await loadLanguage();
+    mount();
+    // Google re-renders results without a navigation in AI Mode.
+    const observer = new MutationObserver(() => {
+      if (!document.getElementById('aikb-save-button')) {
+        saveButton = null;
+        mount();
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mount, { once: true });
+    document.addEventListener('DOMContentLoaded', init, { once: true });
   } else {
-    mount();
+    init();
   }
-
-  // Google re-renders results without a navigation in AI Mode.
-  const observer = new MutationObserver(() => {
-    if (!document.getElementById('aikb-save-button')) mount();
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
 })();

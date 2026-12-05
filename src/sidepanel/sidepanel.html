@@ -3,18 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AI 对话档案</title>
+    <title data-i18n="app.name">AI 对话档案</title>
     <link rel="stylesheet" href="../shared/ui.css" />
     <link rel="stylesheet" href="sidepanel.css" />
   </head>
   <body>
     <header class="top">
       <div class="brand">
-        <span class="logo" aria-hidden="true">识</span>
-        <span>AI 对话档案</span>
+        <span class="logo" aria-hidden="true" data-i18n="app.logo">识</span>
+        <span data-i18n="app.name">AI 对话档案</span>
       </div>
       <div class="top-actions">
-        <button id="openDashboard" class="ghost" title="打开完整页面">全页</button>
+        <button id="langToggle" class="ghost lang-toggle" type="button" title="切换为英文">
+          EN
+        </button>
+        <button
+          id="openDashboard"
+          class="ghost"
+          data-i18n="side.openFullPage"
+          data-i18n-title="side.openFullPage.title"
+          title="打开完整页面"
+        >
+          全页
+        </button>
       </div>
     </header>
 
@@ -22,21 +33,38 @@
       <input
         id="q"
         type="search"
+        data-i18n-placeholder="side.search.placeholder"
         placeholder="搜索你问过的问题，比如「向量数据库」"
         autocomplete="off"
         spellcheck="false"
       />
     </div>
 
-    <nav id="filters" class="chips" aria-label="按平台筛选"></nav>
+    <nav id="filters" class="chips" data-i18n-aria-label="side.filter.aria" aria-label="按平台筛选"></nav>
     <div id="meta" class="meta" aria-live="polite"></div>
 
     <main id="results" class="results"></main>
 
     <footer class="foot">
-      <button id="saveCurrent" class="primary">保存本页对话</button>
-      <button id="importBtn" class="ghost" title="导入 JSON / ChatGPT 导出">导入</button>
-      <button id="exportBtn" class="ghost" title="备份全部数据">导出</button>
+      <button id="saveCurrent" class="primary" data-i18n="side.saveCurrent">保存本页对话</button>
+      <button
+        id="importBtn"
+        class="ghost"
+        data-i18n="side.import"
+        data-i18n-title="side.import.title"
+        title="导入 JSON / ChatGPT 导出"
+      >
+        导入
+      </button>
+      <button
+        id="exportBtn"
+        class="ghost"
+        data-i18n="side.export"
+        data-i18n-title="side.export.title"
+        title="备份全部数据"
+      >
+        导出
+      </button>
     </footer>
 
     <div id="toast" class="toast" role="status"></div>

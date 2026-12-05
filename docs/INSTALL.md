@@ -1,5 +1,7 @@
 # 安装与分发
 
+中文 | [English](INSTALL.en.md)
+
 ## 自己用（开发时）
 
 1. 打开 `chrome://extensions`

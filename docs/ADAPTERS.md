@@ -1,5 +1,7 @@
 # 抓取、排查与站点适配
 
+中文 | [English](ADAPTERS.en.md)
+
 ## 自动归档
 
 四个聊天站点使用两条路径，后台统一归一化并写入 IndexedDB：

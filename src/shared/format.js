@@ -3,7 +3,7 @@
  * Obsidian / Typora / VS Code), JSON is the lossless backup format.
  */
 
-import { platformById } from './constants.js';
+import { t, platformLabel, titleOrFallback } from './i18n.js';
 
 export function formatDate(ms) {
   if (!ms) return '';
@@ -23,24 +23,31 @@ export function formatDay(ms) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-const ROLE_LABEL = { user: '我', assistant: 'AI', system: 'System', unknown: '未知' };
+const ROLE_KEYS = {
+  user: 'md.role.user',
+  assistant: 'md.role.assistant',
+  system: 'md.role.system',
+  unknown: 'md.role.unknown',
+};
 
-export function conversationToMarkdown(conversation, messages) {
-  const platform = platformById(conversation.platform);
+export function conversationToMarkdown(conversation, messages, language) {
+  const unknown = t('md.unknown', null, language);
   const lines = [];
-  lines.push(`# ${conversation.title || '未命名对话'}`);
+  lines.push(`# ${titleOrFallback(conversation.title, language)}`);
   lines.push('');
-  lines.push(`- 平台：${platform.label}`);
-  if (conversation.url) lines.push(`- 原始链接：${conversation.url}`);
-  lines.push(`- 创建：${formatDate(conversation.createdAt) || '未知'}`);
-  lines.push(`- 更新：${formatDate(conversation.updatedAt) || '未知'}`);
-  lines.push(`- 消息数：${messages.length}`);
+  lines.push(
+    `- ${t('md.platform', { platform: platformLabel(conversation.platform, language) }, language)}`,
+  );
+  if (conversation.url) lines.push(`- ${t('md.source', { url: conversation.url }, language)}`);
+  lines.push(`- ${t('md.created', { date: formatDate(conversation.createdAt) || unknown }, language)}`);
+  lines.push(`- ${t('md.updated', { date: formatDate(conversation.updatedAt) || unknown }, language)}`);
+  lines.push(`- ${t('md.messages', { count: messages.length }, language)}`);
   lines.push('');
   lines.push('---');
   lines.push('');
 
   for (const message of messages) {
-    const label = ROLE_LABEL[message.role] || message.role;
+    const label = t(ROLE_KEYS[message.role] || 'md.role.unknown', null, language);
     const meta = [label];
     if (message.model) meta.push(message.model);
     if (message.timestamp) meta.push(formatDate(message.timestamp));
@@ -53,9 +60,9 @@ export function conversationToMarkdown(conversation, messages) {
   return lines.join('\n');
 }
 
-export function conversationsToMarkdown(entries) {
+export function conversationsToMarkdown(entries, language) {
   return entries
-    .map(({ conversation, messages }) => conversationToMarkdown(conversation, messages))
+    .map(({ conversation, messages }) => conversationToMarkdown(conversation, messages, language))
     .join('\n\n---\n\n');
 }
 

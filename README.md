@@ -1,5 +1,7 @@
 # AI 对话档案
 
+中文 | [English](README.en.md)
+
 把散落在各家网页端的对话，在**本机**归档成一份可全文检索的档案。
 
 - 自动归档：DeepSeek、Kimi、通义千问、豆包
@@ -7,6 +9,7 @@
 - 纯本地：数据存在浏览器 IndexedDB 里，不经过任何服务器
 - 全文检索：中文分词 + 2-gram 混合，能搜到"记不清原词"的内容
 - 导出：单个对话 Markdown、全量 JSON 备份，可再导入
+- 界面语言：中文 / English 随时切换
 
 ## 安装（开发/自用）
 
@@ -26,6 +29,10 @@ chrome://extensions
 2. 在侧边栏输入关键词，结果按对话聚合，点一条会跳到原始页面（导入的对话则在全页里打开）。
 3. 某个页面自动抓不到时，点侧边栏底部「保存本页对话」，用页面 DOM 兜底抓一次。
 4. Google 搜索结果里的 AI 回答：点右下角「存入档案」。
+
+### 切换语言
+
+点侧边栏或全页右上角的 **EN / 中** 按钮即可切换中文和 English。选择会随数据保存，并应用到所有扩展页面、Google 页面上的「存入档案」按钮以及导出的 Markdown；每个文档顶部都提供中英文互链。
 
 ## 数据在哪、怎么备份
 
@@ -51,7 +58,7 @@ src/background/   service worker：存储、检索、导入导出
 src/content/      MAIN world 网络钩子、DOM 兜底、Google AI 按钮
 src/sidepanel/    侧边栏
 src/dashboard/    全页
-src/shared/       分词、评分、归一化、格式化（可单测）
+src/shared/       分词、评分、归一化、格式化、界面语言（可单测）
 tests/            node --test
 ```
 

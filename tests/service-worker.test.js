@@ -4,17 +4,49 @@ import assert from 'node:assert/strict';
 import * as db from '../src/background/db.js';
 
 const notifications = [];
+const createdMenus = [];
 let contextMenu;
+let messageListener;
 globalThis.chrome = {
   runtime: {
     onInstalled: { addListener() {} },
-    onMessage: { addListener() {} },
-    async sendMessage(message) { notifications.push(message); },
+    onMessage: {
+      addListener(listener) {
+        messageListener = listener;
+      },
+    },
+    async sendMessage(message) {
+      notifications.push(message);
+    },
   },
-  contextMenus: { onClicked: { addListener(listener) { contextMenu = listener; } } },
+  contextMenus: {
+    onClicked: {
+      addListener(listener) {
+        contextMenu = listener;
+      },
+    },
+    removeAll(callback) {
+      callback();
+    },
+    create(item) {
+      createdMenus.push(item);
+    },
+  },
+  tabs: {
+    async query() {
+      return [];
+    },
+    async sendMessage() {},
+  },
   action: { onClicked: { addListener() {} } },
 };
 await import('../src/background/service-worker.js');
+
+function send(message) {
+  return new Promise((resolve) => {
+    messageListener(message, {}, resolve);
+  });
+}
 
 test('native context-menu capture stores selected text and notifies open archive views', async () => {
   await db.wipeAll();
@@ -27,4 +59,25 @@ test('native context-menu capture stores selected text and notifies open archive
   assert.equal(messages.length, 1);
   assert.equal(messages[0].content, '彩虹由水滴折射和反射阳光形成。');
   assert.deepEqual(notifications, [{ type: 'archive-updated' }]);
+});
+
+test('changing the UI language rebuilds the context menu and broadcasts the change', async () => {
+  notifications.length = 0;
+  createdMenus.length = 0;
+
+  const toEnglish = await send({ type: 'settings:set', patch: { language: 'en' } });
+  assert.equal(toEnglish.ok, true);
+  assert.equal(createdMenus.at(-1).title, 'Save to AI Chat Archive');
+  assert.ok(
+    notifications.some((m) => m.type === 'language-changed' && m.language === 'en'),
+    'expected a language-changed broadcast',
+  );
+
+  const toChinese = await send({ type: 'settings:set', patch: { language: 'zh' } });
+  assert.equal(toChinese.ok, true);
+  assert.equal(createdMenus.at(-1).title, '存到 AI 对话档案');
+  assert.ok(
+    notifications.some((m) => m.type === 'language-changed' && m.language === 'zh'),
+    'expected a language-changed broadcast',
+  );
 });

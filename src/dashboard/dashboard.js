@@ -1,6 +1,16 @@
 import { highlight } from '../shared/search.js';
 import { platformById } from '../shared/constants.js';
 import { formatDate } from '../shared/format.js';
+import {
+  t,
+  tCount,
+  setLanguage,
+  normalizeLanguage,
+  localizeDocument,
+  htmlLang,
+  platformLabel,
+  titleOrFallback,
+} from '../shared/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,6 +22,7 @@ const state = {
   selectedId: null,
   conversation: null,
   messages: [],
+  language: 'zh',
 };
 
 const send = (message) =>
@@ -19,6 +30,32 @@ const send = (message) =>
     ok: false,
     error: String(error?.message || error),
   }));
+
+/* ---------------------------------------------------------------- language */
+
+function applyLanguage(language) {
+  state.language = setLanguage(language);
+  document.documentElement.lang = htmlLang(state.language);
+  localizeDocument();
+  updateLanguageButton();
+}
+
+function updateLanguageButton() {
+  const button = $('langToggle');
+  button.textContent = state.language === 'zh' ? 'EN' : '中';
+  button.title = t('language.toggleTitle');
+  button.setAttribute('aria-label', t('language.toggleTitle'));
+}
+
+async function changeLanguage(language) {
+  const result = await send({ type: 'settings:set', patch: { language } });
+  if (!result?.ok) {
+    toast(result?.error || t('common.loadFailed'), true);
+    return;
+  }
+  applyLanguage(result.settings?.language || language);
+  await refreshAll();
+}
 
 /* ------------------------------------------------------------------ toast */
 
@@ -44,7 +81,7 @@ function badge(platform) {
   dot.className = 'dot';
   dot.style.background = meta.color;
   span.append(dot, document.createTextNode(meta.short));
-  span.title = meta.label;
+  span.title = platformLabel(platform);
   return span;
 }
 
@@ -68,7 +105,7 @@ function renderChips() {
 
   const all = document.createElement('button');
   all.className = 'chip';
-  all.textContent = '全部';
+  all.textContent = t('common.all');
   all.setAttribute('aria-pressed', String(state.platform === null));
   all.addEventListener('click', () => {
     state.platform = null;
@@ -78,10 +115,9 @@ function renderChips() {
   nav.append(all);
 
   for (const id of state.platforms) {
-    const meta = platformById(id);
     const chip = document.createElement('button');
     chip.className = 'chip';
-    chip.textContent = meta.label;
+    chip.textContent = platformLabel(id);
     chip.setAttribute('aria-pressed', String(state.platform === id));
     chip.addEventListener('click', () => {
       state.platform = state.platform === id ? null : id;
@@ -101,9 +137,7 @@ function renderList(entries, { searching }) {
   if (!entries.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.innerHTML = searching
-      ? '没有命中。<br />试试更短的关键词。'
-      : '还没有归档任何对话。';
+    empty.innerHTML = searching ? t('dash.empty.search') : t('dash.empty.none');
     list.append(empty);
     return;
   }
@@ -120,13 +154,16 @@ function renderList(entries, { searching }) {
     head.append(badge(conversation.platform));
     const title = document.createElement('div');
     title.className = 'conv-title';
-    appendHighlighted(title, conversation.title || '未命名对话', state.query);
+    appendHighlighted(title, titleOrFallback(conversation.title), state.query);
     head.append(title);
     node.append(head);
 
     const meta = document.createElement('div');
     meta.className = 'conv-meta';
-    meta.textContent = `${formatDate(conversation.updatedAt) || '未知时间'} · ${conversation.messageCount || 0} 条`;
+    meta.textContent = `${formatDate(conversation.updatedAt) || t('common.unknownTime')} · ${tCount(
+      'common.messagesShort',
+      conversation.messageCount || 0,
+    )}`;
     node.append(meta);
 
     if (searching && entry.matches?.length) {
@@ -155,8 +192,7 @@ function renderDetail() {
   if (!state.conversation) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.innerHTML =
-      '选择左侧的一个对话查看内容，<br />或者直接在左边搜索你问过的问题。';
+    empty.innerHTML = t('dash.empty.detail');
     root.append(empty);
     return;
   }
@@ -170,7 +206,7 @@ function renderDetail() {
 
   const title = document.createElement('h1');
   title.className = 'detail-title';
-  title.textContent = conversation.title || '未命名对话';
+  title.textContent = titleOrFallback(conversation.title);
   head.append(title);
 
   const meta = document.createElement('div');
@@ -178,7 +214,10 @@ function renderDetail() {
   meta.append(badge(conversation.platform));
   meta.append(
     document.createTextNode(
-      `${formatDate(conversation.updatedAt) || '未知时间'} · ${messages.length} 条消息`,
+      `${formatDate(conversation.updatedAt) || t('common.unknownTime')} · ${tCount(
+        'common.messages',
+        messages.length,
+      )}`,
     ),
   );
 
@@ -187,19 +226,19 @@ function renderDetail() {
 
   if (conversation.url) {
     const open = document.createElement('button');
-    open.textContent = '原始对话';
+    open.textContent = t('dash.original');
     open.addEventListener('click', () => chrome.tabs.create({ url: conversation.url }));
     actions.append(open);
   }
 
   const exportBtn = document.createElement('button');
-  exportBtn.textContent = '导出 Markdown';
+  exportBtn.textContent = t('dash.exportMd');
   exportBtn.addEventListener('click', () => exportConversation(conversation.id));
   actions.append(exportBtn);
 
   const deleteBtn = document.createElement('button');
   deleteBtn.className = 'danger';
-  deleteBtn.textContent = '删除';
+  deleteBtn.textContent = t('dash.delete');
   deleteBtn.addEventListener('click', () => removeConversation(conversation));
   actions.append(deleteBtn);
 
@@ -214,7 +253,11 @@ function renderDetail() {
     const msgHead = document.createElement('div');
     msgHead.className = 'msg-head';
     msgHead.textContent =
-      message.role === 'user' ? '我' : message.role === 'system' ? 'System' : 'AI';
+      message.role === 'user'
+        ? t('common.me')
+        : message.role === 'system'
+          ? t('common.system')
+          : t('common.ai');
     if (message.model) msgHead.append(document.createTextNode(` · ${message.model}`));
     if (message.timestamp) {
       msgHead.append(document.createTextNode(` · ${formatDate(message.timestamp)}`));
@@ -246,7 +289,7 @@ async function selectConversation(id) {
   state.selectedId = id;
   const result = await send({ type: 'getConversation', id });
   if (!result?.ok || !result.conversation) {
-    toast('读取对话失败', true);
+    toast(t('dash.loadConversationFailed'), true);
     return;
   }
   state.conversation = result.conversation;
@@ -267,7 +310,10 @@ async function refreshStats() {
   const stats = await send({ type: 'stats' });
   if (!stats?.ok) return;
   state.platforms = Object.keys(stats.byPlatform || {}).sort();
-  $('stats').textContent = `${stats.conversations} 个对话 · ${stats.messages} 条消息`;
+  $('stats').textContent = t('dash.stats', {
+    conversations: stats.conversations,
+    messages: stats.messages,
+  });
   renderChips();
 }
 
@@ -281,19 +327,19 @@ async function refreshList() {
       options: { limit: 200, platform: state.platform },
     });
     if (!result?.ok) {
-      toast(result?.error || '读取失败', true);
+      toast(result?.error || t('common.loadFailed'), true);
       return;
     }
     state.hits = result.conversations.map((conversation) => ({
       conversation,
       matches: [],
     }));
-    meta.textContent = result.total ? `共 ${result.total} 个对话` : '';
+    meta.textContent = result.total ? tCount('common.conversations', result.total) : '';
     renderList(state.hits, { searching: false });
     return;
   }
 
-  meta.textContent = '搜索中…';
+  meta.textContent = t('common.searching');
   const result = await send({
     type: 'search',
     query,
@@ -301,14 +347,28 @@ async function refreshList() {
   });
   if (!result?.ok) {
     meta.textContent = '';
-    toast(result?.error || '搜索失败', true);
+    toast(result?.error || t('common.searchFailed'), true);
     return;
   }
   state.hits = result.hits;
   meta.textContent = result.total
-    ? `${result.total} 个对话命中${result.total > result.hits.length ? `，显示前 ${result.hits.length} 个` : ''}`
-    : '没有命中';
+    ? result.total > result.hits.length
+      ? tCount('search.hitsShown', result.total, { shown: result.hits.length })
+      : tCount('search.hits', result.total)
+    : t('common.noHits');
   renderList(state.hits, { searching: true });
+}
+
+async function refreshAll() {
+  await refreshStats();
+  await refreshList();
+  if (state.selectedId) {
+    const result = await send({ type: 'getConversation', id: state.selectedId });
+    state.conversation = result.conversation || null;
+    state.messages = result.messages || [];
+    if (!state.conversation) state.selectedId = null;
+    renderDetail();
+  }
 }
 
 let debounceTimer;
@@ -332,45 +392,45 @@ function download(filename, content, mime) {
 async function exportConversation(id) {
   const result = await send({ type: 'export', kind: 'conversation-markdown', conversationId: id });
   if (!result?.ok) {
-    toast(result?.error || '导出失败', true);
+    toast(result?.error || t('common.exportFailed'), true);
     return;
   }
   download(result.filename, result.content, result.mime);
-  toast('已导出 Markdown');
+  toast(t('dash.exportedMd'));
 }
 
 async function exportAll() {
   const result = await send({ type: 'export', kind: 'backup' });
   if (!result?.ok) {
-    toast(result?.error || '导出失败', true);
+    toast(result?.error || t('common.exportFailed'), true);
     return;
   }
   download(result.filename, result.content, result.mime);
-  toast('备份已导出');
+  toast(t('common.backupExported'));
 }
 
 async function importFile(file) {
   const text = await file.text();
   const result = await send({ type: 'import', text, filename: file.name });
   if (!result?.ok) {
-    toast(result?.error || '导入失败', true);
+    toast(result?.error || t('common.importFailed'), true);
     return;
   }
   toast(
     result.mode === 'backup'
-      ? `恢复 ${result.conversations} 个对话 / ${result.messages} 条消息`
-      : `导入 ${result.conversations} 个对话，新增 ${result.inserted} 条`,
+      ? t('import.restored', { conversations: result.conversations, messages: result.messages })
+      : t('import.imported', { conversations: result.conversations, inserted: result.inserted }),
   );
   await refreshStats();
   await refreshList();
 }
 
 async function removeConversation(conversation) {
-  const ok = confirm(`确定删除「${conversation.title}」？此操作不可撤销。`);
+  const ok = confirm(t('dash.deleteConfirm', { title: titleOrFallback(conversation.title) }));
   if (!ok) return;
   const result = await send({ type: 'deleteConversation', id: conversation.id });
   if (!result?.ok) {
-    toast(result?.error || '删除失败', true);
+    toast(result?.error || t('common.deleteFailed'), true);
     return;
   }
   state.conversation = null;
@@ -379,7 +439,7 @@ async function removeConversation(conversation) {
   renderDetail();
   await refreshStats();
   await refreshList();
-  toast('已删除');
+  toast(t('dash.deleted'));
 }
 
 /* -------------------------------------------------------------- settings */
@@ -401,18 +461,17 @@ async function saveSetting(patch) {
 /* ------------------------------------------------------------------ wire */
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type !== 'archive-updated') return;
-  (async () => {
-    await refreshStats();
-    await refreshList();
-    if (state.selectedId) {
-      const result = await send({ type: 'getConversation', id: state.selectedId });
-      state.conversation = result.conversation || null;
-      state.messages = result.messages || [];
-      if (!state.conversation) state.selectedId = null;
-      renderDetail();
+  if (!message) return;
+  if (message.type === 'language-changed') {
+    const next = normalizeLanguage(message.language);
+    if (next !== state.language) {
+      applyLanguage(next);
+      refreshAll().catch((error) => toast(error.message, true));
     }
-  })().catch((error) => toast(error.message, true));
+    return;
+  }
+  if (message.type !== 'archive-updated') return;
+  refreshAll().catch((error) => toast(error.message, true));
 });
 
 $('q').addEventListener('input', (event) => {
@@ -426,6 +485,10 @@ document.addEventListener('keydown', (event) => {
     $('q').focus();
     $('q').select();
   }
+});
+
+$('langToggle').addEventListener('click', () => {
+  changeLanguage(state.language === 'zh' ? 'en' : 'zh').catch((error) => toast(error.message, true));
 });
 
 $('exportAllBtn').addEventListener('click', exportAll);
@@ -445,7 +508,7 @@ $('setMaxMessages').addEventListener('change', (e) =>
   saveSetting({ maxMessagesPerConversation: Number(e.target.value) || 0 }),
 );
 $('wipeBtn').addEventListener('click', async () => {
-  if (!confirm('这会清空本机保存的所有对话，且无法恢复。确定？')) return;
+  if (!confirm(t('dash.wipeConfirm'))) return;
   await send({ type: 'wipe' });
   state.conversation = null;
   state.messages = [];
@@ -454,10 +517,12 @@ $('wipeBtn').addEventListener('click', async () => {
   await refreshStats();
   await refreshList();
   $('settingsDialog').close();
-  toast('已清空');
+  toast(t('dash.wiped'));
 });
 
 (async function init() {
+  const settings = await send({ type: 'settings:get' });
+  applyLanguage(settings?.ok ? settings.settings.language : 'zh');
   await refreshStats();
   await refreshList();
 

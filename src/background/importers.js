@@ -12,6 +12,7 @@
 
 import { hashString } from '../shared/hash.js';
 import { normalizeCapture } from '../shared/normalize.js';
+import { t } from '../shared/i18n.js';
 
 function safeParse(text) {
   try {
@@ -80,12 +81,12 @@ export function parseChatGPTExport(value) {
 }
 
 /** A bare message array (role/content) becomes a single imported conversation. */
-export function parsePlainMessages(items, { title, filename } = {}) {
+export function parsePlainMessages(items, { title, filename, language } = {}) {
   if (!Array.isArray(items) || items.length === 0) return [];
   const normalized = normalizeCapture({
     platform: 'imported',
     source: 'import',
-    title: title || filename || '导入的对话',
+    title: title || filename || t('import.plainTitle', null, language),
     url: null,
     platformConvId: filename ? `file-${hashString(filename)}` : null,
     messages: items,
@@ -109,15 +110,15 @@ export function parsePlainMessages(items, { title, filename } = {}) {
  * @returns {{mode: 'backup', backup: object} |
  *           {mode: 'captures', captures: object[], detected: string}}
  */
-export function parseImportFile(text, filename = 'import') {
+export function parseImportFile(text, filename = 'import', language) {
   const trimmed = String(text || '').trim();
-  if (!trimmed) throw new Error('文件是空的');
+  if (!trimmed) throw new Error(t('import.emptyFile', null, language));
 
   let parsed = safeParse(trimmed);
 
   if (!parsed.ok) {
     const lines = parseJsonLines(trimmed);
-    if (lines.length === 0) throw new Error('无法解析：既不是 JSON，也不是 JSONL');
+    if (lines.length === 0) throw new Error(t('import.unparseable', null, language));
     parsed = { ok: true, value: lines };
   }
 
@@ -130,7 +131,7 @@ export function parseImportFile(text, filename = 'import') {
   if (Array.isArray(value) && value.length > 0 && value[0]?.mapping) {
     return {
       mode: 'captures',
-      detected: 'ChatGPT 导出',
+      detected: t('import.chatgptExport', null, language),
       captures: parseChatGPTExport(value),
     };
   }
@@ -141,11 +142,11 @@ export function parseImportFile(text, filename = 'import') {
     if (looksLikeMessages) {
       return {
         mode: 'captures',
-        detected: '消息列表',
-        captures: parsePlainMessages(value, { filename }),
+        detected: t('import.messageList', null, language),
+        captures: parsePlainMessages(value, { filename, language }),
       };
     }
   }
 
-  throw new Error('无法识别的文件格式');
+  throw new Error(t('import.unknownFormat', null, language));
 }

@@ -82,3 +82,16 @@ test('parseImportFile rejects garbage with a readable message', () => {
   assert.throws(() => parseImportFile('   ', 'x.txt'), /文件是空的/);
   assert.throws(() => parseImportFile('{"a":1}', 'x.json'), /无法识别/);
 });
+
+test('parseImportFile localizes errors and detected labels', () => {
+  assert.throws(() => parseImportFile('not json at all', 'x.txt', 'en'), /Could not parse/);
+  assert.throws(() => parseImportFile('   ', 'x.txt', 'en'), /file is empty/);
+  assert.throws(() => parseImportFile('{"a":1}', 'x.json', 'en'), /Unrecognized file format/);
+
+  const parsed = parseImportFile(
+    JSON.stringify([{ role: 'user', content: 'question' }]),
+    'chat.json',
+    'en',
+  );
+  assert.equal(parsed.detected, 'Message list');
+});

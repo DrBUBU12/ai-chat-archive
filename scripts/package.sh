@@ -17,6 +17,7 @@ zip -rq "$OUT" \
   src \
   icons \
   README.md \
+  README.en.md \
   docs \
   -x "*.DS_Store" "*/.git/*" "*.map" "*/node_modules/*"
 
