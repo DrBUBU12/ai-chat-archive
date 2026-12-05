@@ -1,68 +1,68 @@
-# AI 对话档案
+# AI Chat Archive
 
-中文 | [English](README.en.md)
+English | [中文](README.zh.md)
 
-把散落在各家网页端的对话，在**本机**归档成一份可全文检索的档案。
+Archive conversations scattered across web AI chat apps into a single, full-text-searchable archive **on your own machine**.
 
-- 自动归档：DeepSeek、Kimi、通义千问、豆包
-- 手动记录：Google 搜索页的 AI Overview / AI Mode（只在点「存入档案」时保存）
-- 纯本地：数据存在浏览器 IndexedDB 里，不经过任何服务器
-- 全文检索：中文分词 + 2-gram 混合，能搜到"记不清原词"的内容
-- 导出：单个对话 Markdown、全量 JSON 备份，可再导入
-- 界面语言：中文 / English 随时切换
+- Auto-archive: DeepSeek, Kimi, Qwen, Doubao
+- Manual capture: AI Overview / AI Mode on Google search pages (saved only when you click "Save to archive")
+- Fully local: data lives in the browser's IndexedDB; nothing is sent to any server
+- Full-text search: Chinese tokenization plus a 2-gram hybrid, so you can find content even when you forget the exact wording
+- Export: Markdown per conversation, full JSON backup, and import back
+- Interface language: switch between Chinese and English at any time
 
-## 安装（开发/自用）
+## Install (development / personal use)
 
 ```bash
-# 1. 打开 Chrome
+# 1. Open Chrome
 chrome://extensions
 
-# 2. 右上角开启「开发者模式」
-# 3. 点「加载已解压的扩展程序」，选择本仓库根目录（含 manifest.json）
+# 2. Turn on "Developer mode" in the top-right corner
+# 3. Click "Load unpacked" and select this repository root (the folder with manifest.json)
 ```
 
-点工具栏图标会打开**侧边栏**，随时搜索；点侧边栏右上角「全页」打开完整管理页。
+Clicking the toolbar icon opens the **side panel** for quick search; click "Full page" in the side panel header to open the full dashboard.
 
-## 使用
+## Usage
 
-1. 正常打开 DeepSeek / Kimi / 通义千问 / 豆包聊天，聊过的对话会自动存进本地库。
-2. 在侧边栏输入关键词，结果按对话聚合，点一条会跳到原始页面（导入的对话则在全页里打开）。
-3. 某个页面自动抓不到时，点侧边栏底部「保存本页对话」，用页面 DOM 兜底抓一次。
-4. Google 搜索结果里的 AI 回答：点右下角「存入档案」。
+1. Open DeepSeek / Kimi / Qwen / Doubao as usual. Conversations are archived locally as you chat.
+2. Type keywords in the side panel; results are grouped by conversation. Click one to jump to the original page (imported conversations open in the dashboard).
+3. If a page is not captured automatically, click "Save this page" at the bottom of the side panel to fall back to a DOM scrape.
+4. For AI answers on Google search results, click "Save to archive" in the bottom-right corner.
 
-### 切换语言
+### Switching language
 
-点侧边栏或全页右上角的 **EN / 中** 按钮即可切换中文和 English。选择会随数据保存，并应用到所有扩展页面、Google 页面上的「存入档案」按钮以及导出的 Markdown；每个文档顶部都提供中英文互链。
+Use the **EN / 中** button in the side panel header or the dashboard header. The choice is saved with your data, applies to every extension page, the Google AI button, and exported Markdown, and the Chinese and English docs are linked at the top of each page.
 
-## 数据在哪、怎么备份
+## Where the data is, and how to back it up
 
-所有内容都存在扩展自己的 IndexedDB（`ai-chat-archive`）中，跟着 Chrome 用户配置走。
+Everything is stored in the extension's own IndexedDB database (`ai-chat-archive`), which follows your Chrome profile.
 
-- 单个对话导出 Markdown：全页 → 打开对话 → 「导出 Markdown」
-- 全量备份：侧边栏 / 全页 → 「导出」，得到 JSON
-- 换电脑：装好扩展 → 「导入」那个 JSON
+- Export one conversation as Markdown: dashboard → open the conversation → "Export Markdown"
+- Full backup: side panel / dashboard → "Export", which produces JSON
+- Moving to another computer: install the extension → "Import" that JSON
 
-**注意**：卸载扩展或清除浏览器数据会一起清掉档案。重要内容请定期导出备份。
+**Note**: uninstalling the extension or clearing browser data also clears the archive. Export important content regularly.
 
-## 已知限制
+## Known limitations
 
-- 抓取依赖各站点自己的接口和 DOM，站点改版后可能失效。失效时先用「保存本页对话」兜底，细节见 [docs/ADAPTERS.md](docs/ADAPTERS.md)。
-- Google AI 不是对话产品，没有可回填的历史，只能记录你点按钮那一刻的内容。
-- 不做标签、笔记、云同步（v1 范围）。
+- Capture depends on each site's own APIs and DOM, so major site redesigns may break it. When that happens, use "Save this page" as a fallback; see [docs/ADAPTERS.md](docs/ADAPTERS.md) for details.
+- Google AI is not a conversation product and has no backfillable history; it only records what was on the page when you clicked the button.
+- No tags, notes, or cloud sync in v1.
 
-## 结构
+## Structure
 
 ```
 manifest.json
-src/background/   service worker：存储、检索、导入导出
-src/content/      MAIN world 网络钩子、DOM 兜底、Google AI 按钮
-src/sidepanel/    侧边栏
-src/dashboard/    全页
-src/shared/       分词、评分、归一化、格式化、界面语言（可单测）
+src/background/   service worker: storage, search, import/export
+src/content/      MAIN-world network hook, DOM fallback, Google AI button
+src/sidepanel/    side panel
+src/dashboard/    full-page dashboard
+src/shared/       tokenizer, scoring, normalization, formatting, i18n (unit-testable)
 tests/            node --test
 ```
 
-运行测试：先执行 `npm ci` 安装开发依赖，再执行 `npm test`。
-打包分享：`npm run package`
+Run tests: run `npm ci` to install dev dependencies, then `npm test`.\
+Package for sharing: `npm run package`
 
-真实网站测试结果见 [测试报告](docs/TEST-REPORT.md)。自动抓取只覆盖网站已经加载、渲染的文本；超长对话需要滚动加载。
+Automatic capture only covers text the site has already loaded and rendered; very long conversations may need scrolling to load.
