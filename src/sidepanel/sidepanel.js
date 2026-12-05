@@ -322,6 +322,11 @@ async function importFile(file) {
 
 /* ------------------------------------------------------------------- wire */
 
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type !== 'archive-updated') return;
+  refreshPlatforms().then(runSearch).catch((error) => toast(error.message, true));
+});
+
 $('q').addEventListener('input', (event) => {
   state.query = event.target.value;
   scheduleSearch();

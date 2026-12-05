@@ -1,56 +1,48 @@
-# 抓取是怎么工作的，坏了怎么修
+# 抓取、排查与站点适配
 
-这套扩展没有内置任何站点的硬编码接口路径，原因很实际：这些站点的私有接口会随时改，写死之后一次改版就全废。所以走的是「通用的三层」：
+## 自动归档
 
-## 三层抓取
+四个聊天站点使用两条路径，后台统一归一化并写入 IndexedDB：
 
-```
-第 1 层  网络钩子（capture-main.js，MAIN world）
-         包装 window.fetch 和 XMLHttpRequest，克隆响应体，凡是 JSON 里出现
-         role / content / messages / chat_messages 字段的，转交给后台。
+1. `capture-main.js` 观察网页原本发起的 fetch/XHR JSON 响应，`shared/payload.js` 从中识别消息数组。不会额外请求站点接口，也不读取 cookie。该路径不解析 SSE。
+2. `dom-adapters.js` 按站点的消息容器提取角色和正文，`content-script.js` 监听页面变化，文字稳定约 1.2 秒后自动保存。流式生成可能暂存中间版本，后续使用稳定消息 ID 覆盖同一条回答。
 
-第 2 层  通用嗅探（shared/payload.js）
-         在任意 JSON 里递归找「看起来像消息列表」的数组：
-         每一项同时有 role 类字段（role/sender/author/is_user…）
-         和 content 类字段（content/text/message/parts…），
-         且这种项占比 ≥ 70%、数量 ≥ 2。
-         找到最长的那一组，再交给 shared/normalize.js 做角色映射和内容抽取。
+第二条路径也用于侧边栏的「保存本页对话」。找不到消息容器时返回空结果，不会猜测侧栏、导航或输入框里的文本。
 
-第 3 层  DOM 兜底（content-script.js，侧边栏「保存本页对话」）
-         在页面上找「子节点大多是长文本」的容器，逐条读 innerText，
-         靠 class/aria 里的 user / assistant 线索判断角色，判断不出来就按奇偶交替。
-```
+| 站点 | 当前 DOM 识别依据 |
+|---|---|
+| DeepSeek | `.ds-message` 中的 `.ds-collapsible-text`（用户）及 `.ds-assistant-message-main-content`（回答）；排除思考区，使用虚拟列表消息 key 保持位置 |
+| 千问 `www.qianwen.com` | `.question-text-card`、`.answer-common-card .qk-markdown`，角色来自容器，消息 ID 来自问答包装节点 |
+| Kimi | `.chat-content-item` 中的 `.user-content` 与 `.segment-assistant .markdown`；排除思考段 |
+| 豆包 | `[data-testid="message_content"]` 内的 `message_text_content`，从 `data-message-role` 读角色；排除建议问题 |
 
-前两层覆盖日常使用，第三层是安全网。
+网络抓取和自动 DOM 抓取都会检查「自动归档」开关。手动保存仍然可用。
 
-## 校验是否在工作
+后台按对话串行处理抓取；消息 ID 和别名用于更新同一轮，位置、角色及正文用于合并两种来源的相同消息。相同正文在不同轮次出现时保留各轮。保留消息数设置在后续抓取时生效，删除最旧位置的超额消息。
 
-1. 打开任一支持的对话页面，聊一两句
-2. 打开侧边栏，看「共 N 个对话」是否增加，或点「全页」看列表
-3. 如果没增加：
-   - 先点侧边栏「保存本页对话」——能存进去说明只是网络层没命中
-   - 还是不行说明 DOM 结构也变了，需要调选择器
+## Google AI 概览
 
-## 站点改版后的修复顺序
+`google-ai.js` 只在点击「存入档案」后保存，不自动归档搜索。
 
-1. **先看抓到的数据结构**。在对话页面按 F12 → Network，找一个返回对话历史的 XHR（一般在打开某个对话时触发），把响应 JSON 存下来。
-2. **判断是否被嗅探器漏掉**。看看消息数组里每项的字段名，如果角色字段不叫 `role/sender/author/from/is_user`，或内容字段不叫 `content/text/message/parts/answer`，就把它加到 `src/shared/payload.js` 顶部的 `ROLE_KEYS` / `CONTENT_KEYS`。
-3. **判断角色名是否没被映射**。如果角色值是 `USER` / `BOT` 之外的写法（比如 `client`、`gpt`），加到 `src/shared/normalize.js` 的 `USER_ROLES` / `ASSISTANT_ROLES`。
-4. **内容抽不出来**。如果正文在 `content` 之外的结构里（比如 `blocks[].text`），在 `extractContent` 的 `CONTENT_KEYS` 里补键名。
-5. **改完先跑测试**：`npm test`，再在 `tests/` 里补一条用真实响应的用例。
+- 优先使用选中的文字。
+- 未选文字时，`dom-adapters.js` 从 AI Overview / AI 概览标题定位其局部区块，优先使用 Google 的 `data-aioc` 边界。
+- 找不到 AI 区块时提示用户展开回答或选中文字；不会保存整页普通搜索结果。
+- 同一搜索词重复保存会更新该条记录。
 
-## 已知的脆弱点
+本轮验收只验证 AI Overview；AI Mode 不在此次实测范围。
 
-| 点 | 风险 | 影响 |
-|---|---|---|
-| 流式响应（SSE） | 钩子只解析 JSON，不解析 `text/event-stream` | 不影响，历史接口一般是独立 JSON |
-| 角色交替兜底 | 页面 DOM 没有角色线索时按奇偶猜 | 可能把 AI 的话标成「我」，只影响显示 |
-| URL 作为对话身份 | 站点如果不在 URL 里带会话 id | 不同对话可能共用 `/`，此时用首条消息参与哈希 |
-| Google AI 的 DOM | Google 的 AI 区块结构常年变 | 「存入档案」可能抓到整页文本而不是 AI 回答，可在点击前先手动选中要保存的部分 |
+## 站点改版时
 
-## 加一个新站点
+1. 打开一条不含敏感信息的测试对话，发送两轮普通文本。
+2. 在管理页检查正文、角色、消息数；刷新网页后再次检查，重复手动保存不应新增重复消息。
+3. 在开发者工具中检查消息 DOM，更新 `dom-adapters.js` 的对应选择器。不要恢复按布局或文本长度猜测消息的逻辑。
+4. 如果是 JSON 网络路径失效，检查响应中消息数组的字段，更新 `shared/payload.js` 和 `shared/normalize.js`，用脱敏样例补回归测试。
+5. 执行 `npm ci`、`npm test`，在 `chrome://extensions` 重新加载插件，再刷新对应网页验证。仅重载扩展不会更新已打开页面的旧脚本。
 
-1. `manifest.json` 的 `host_permissions`、两个 `content_scripts.matches` 里加域名
-2. `src/shared/constants.js` 的 `PLATFORMS` 加一条
-3. `src/content/content-script.js` 的 `HOST_PLATFORM` 加域名映射
-4. 跑 `npm test`，然后在线上页面用「保存本页对话」验证 DOM 兜底
+新增域名时同步更新 `manifest.json` 的权限和 matches、`shared/constants.js` 的 hosts、`content-script.js` 的域名映射。
+
+## 限制与验收依据
+
+DOM 路径只能读取网站已渲染的消息。超长对话可能虚拟化、折叠或按需加载；应滚动加载需要保留的部分，不能把短对话测试理解为完整历史回填保证。附件、图片及音视频原始内容不属于本轮普通文本验收范围。
+
+国内千问、Kimi、豆包及 DeepSeek 的本轮结果见 [测试报告](TEST-REPORT.md)。保留的旧域名（如 `chat.qwen.ai`、`tongyi.aliyun.com`、`kimi.moonshot.cn`）没有在此次测试中逐一验证。

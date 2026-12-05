@@ -204,6 +204,12 @@ export async function countMessagesByConv(convId) {
   );
 }
 
+export async function deleteMessages(ids) {
+  await withStore('messages', 'readwrite', (store) => {
+    for (const id of ids) store.delete(id);
+  });
+}
+
 export async function getMessagesByIds(ids) {
   if (!ids || ids.length === 0) return [];
   const db = await openDB();

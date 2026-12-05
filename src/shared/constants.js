@@ -24,7 +24,7 @@ export const PLATFORMS = {
     label: '通义千问',
     short: 'QW',
     color: '#615ced',
-    hosts: ['chat.qwen.ai', 'tongyi.aliyun.com', 'www.tongyi.com'],
+    hosts: ['www.qianwen.com', 'chat.qwen.ai', 'tongyi.aliyun.com', 'www.tongyi.com'],
   },
   doubao: {
     id: 'doubao',

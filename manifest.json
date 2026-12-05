@@ -11,6 +11,7 @@
     "https://kimi.com/*",
     "https://kimi.moonshot.cn/*",
     "https://chat.qwen.ai/*",
+    "https://www.qianwen.com/*",
     "https://tongyi.aliyun.com/*",
     "https://www.tongyi.com/*",
     "https://www.doubao.com/*",
@@ -35,6 +36,7 @@
         "https://kimi.com/*",
         "https://kimi.moonshot.cn/*",
         "https://chat.qwen.ai/*",
+        "https://www.qianwen.com/*",
         "https://tongyi.aliyun.com/*",
         "https://www.tongyi.com/*",
         "https://www.doubao.com/*",
@@ -51,17 +53,18 @@
         "https://kimi.com/*",
         "https://kimi.moonshot.cn/*",
         "https://chat.qwen.ai/*",
+        "https://www.qianwen.com/*",
         "https://tongyi.aliyun.com/*",
         "https://www.tongyi.com/*",
         "https://www.doubao.com/*",
         "https://doubao.com/*"
       ],
-      "js": ["src/content/content-script.js"],
+      "js": ["src/content/dom-adapters.js", "src/content/content-script.js"],
       "run_at": "document_start"
     },
     {
       "matches": ["https://www.google.com/search*"],
-      "js": ["src/content/google-ai.js"],
+      "js": ["src/content/dom-adapters.js", "src/content/google-ai.js"],
       "run_at": "document_idle"
     }
   ],

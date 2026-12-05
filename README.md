@@ -55,5 +55,7 @@ src/shared/       分词、评分、归一化、格式化（可单测）
 tests/            node --test
 ```
 
-运行测试：`npm test`
+运行测试：先执行 `npm ci` 安装开发依赖，再执行 `npm test`。
 打包分享：`npm run package`
+
+真实网站测试结果见 [测试报告](docs/TEST-REPORT.md)。自动抓取只覆盖网站已经加载、渲染的文本；超长对话需要滚动加载。

@@ -8,64 +8,11 @@
   if (window.__AIKB_GOOGLE__) return;
   window.__AIKB_GOOGLE__ = true;
 
-  const AI_MARKERS = /(AI Overview|AI 概览|AI 模式|AI Mode)/i;
-  const MIN_BLOCK_CHARS = 180;
-  const MAX_BLOCK_CHARS = 40_000;
-
   function currentQuery() {
     const fromUrl = new URL(location.href).searchParams.get('q');
     if (fromUrl) return fromUrl.trim();
     const input = document.querySelector('textarea[name="q"], input[name="q"]');
     return (input?.value || '').trim();
-  }
-
-  function findAiBlock() {
-    const all = document.querySelectorAll('div, section, article');
-    let best = null;
-    let bestLength = Infinity;
-
-    for (const element of all) {
-      // Only look at elements that *own* the marker, not every ancestor.
-      const ownText = [...element.childNodes]
-        .filter((n) => n.nodeType === Node.TEXT_NODE)
-        .map((n) => n.textContent)
-        .join(' ');
-      const hasMarker =
-        AI_MARKERS.test(ownText) ||
-        AI_MARKERS.test(element.getAttribute('aria-label') || '') ||
-        (element.matches?.('[data-attrid*="AIOverview" i], [data-attrid*="ai_overview" i]') ?? false);
-      if (!hasMarker) continue;
-
-      // Climb until the block holds a real answer but is still local.
-      let node = element;
-      for (let i = 0; i < 6 && node; i += 1, node = node.parentElement) {
-        const text = (node.innerText || '').trim();
-        if (text.length >= MIN_BLOCK_CHARS && text.length <= MAX_BLOCK_CHARS) {
-          if (text.length < bestLength) {
-            bestLength = text.length;
-            best = text;
-          }
-          break;
-        }
-        if (text.length > MAX_BLOCK_CHARS) break;
-      }
-    }
-
-    return best;
-  }
-
-  function fallbackBlock() {
-    const candidates = [
-      document.querySelector('#center_col'),
-      document.querySelector('main'),
-      document.querySelector('#search'),
-    ].filter(Boolean);
-
-    for (const element of candidates) {
-      const text = (element.innerText || '').trim();
-      if (text.length >= MIN_BLOCK_CHARS) return text.slice(0, MAX_BLOCK_CHARS);
-    }
-    return '';
   }
 
   function toast(message, isError = false) {
@@ -98,10 +45,10 @@
   async function save() {
     const selection = String(window.getSelection?.() || '').trim();
     const query = currentQuery();
-    const aiText = selection || findAiBlock() || fallbackBlock();
+    const aiText = selection || globalThis.__AIKB_DOM_ADAPTERS__.readGoogle();
 
     if (!aiText) {
-      toast('没有找到可保存的内容', true);
+      toast('未找到 AI 概览，请先展开 AI 回答，或选中需要保存的文字', true);
       return;
     }
 
@@ -113,8 +60,8 @@
         title: query || 'Google AI',
         url: location.href,
         messages: [
-          ...(query ? [{ role: 'user', content: query }] : []),
-          { role: 'assistant', content: aiText },
+          ...(query ? [{ id: 'query', role: 'user', content: query }] : []),
+          { id: 'answer', role: 'assistant', content: aiText },
         ],
       },
     });

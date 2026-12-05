@@ -13,6 +13,10 @@ import { tokenizeDocument } from '../shared/tokenize.js';
 import { buildBackup, conversationToMarkdown, conversationsToMarkdown } from '../shared/format.js';
 import { DEFAULT_SETTINGS } from '../shared/constants.js';
 
+function notifyArchiveUpdated() {
+  chrome.runtime.sendMessage({ type: 'archive-updated' }).catch(() => {});
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   const existing = await db.getMeta('settings', null);
   if (!existing) await db.setMeta('settings', DEFAULT_SETTINGS);
@@ -35,13 +39,14 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== 'aikb-save-selection' || !info.selectionText) return;
   const query = new URL(tab?.url || 'https://unknown').searchParams.get('q');
-  await ingestCapture({
+  const result = await ingestCapture({
     platform: 'google-ai',
     source: 'manual',
     title: query || tab?.title || '网页摘录',
     url: tab?.url || null,
     messages: [{ role: 'assistant', content: info.selectionText }],
   });
+  if (result.ok) notifyArchiveUpdated();
 });
 
 chrome.action?.onClicked?.addListener?.(() => {
@@ -138,6 +143,12 @@ async function handleMessage(message) {
     case 'capture':
       return { ok: true, ...(await ingestCapture(message.payload)) };
 
+    case 'capture-dom-auto': {
+      const settings = await getSettings();
+      if (!settings.autoCapture) return { ok: false, reason: 'auto-capture-disabled' };
+      return ingestCapture(message.payload);
+    }
+
     case 'capture-raw': {
       const settings = await getSettings();
       if (!settings.autoCapture) return { ok: false, reason: 'auto-capture-disabled' };
@@ -214,8 +225,14 @@ async function handleMessage(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'archive-updated') return false;
   handleMessage(message, sender)
-    .then(sendResponse)
+    .then((result) => {
+      sendResponse(result);
+      if (result?.ok && ['capture', 'capture-raw', 'capture-dom-auto', 'import', 'deleteConversation', 'wipe'].includes(message?.type)) {
+        notifyArchiveUpdated();
+      }
+    })
     .catch((error) => {
       console.error('[ai-chat-archive]', error);
       sendResponse({ ok: false, error: String(error?.message || error) });

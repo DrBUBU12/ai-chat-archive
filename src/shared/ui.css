@@ -137,6 +137,8 @@ input[type="text"]:focus {
 }
 
 .chip {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 12px;
   padding: 4px 10px;
   border-radius: 999px;

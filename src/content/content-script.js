@@ -19,6 +19,7 @@
     'kimi.com': 'kimi',
     'kimi.moonshot.cn': 'kimi',
     'chat.qwen.ai': 'qwen',
+    'www.qianwen.com': 'qwen',
     'tongyi.aliyun.com': 'qwen',
     'www.tongyi.com': 'qwen',
     'www.doubao.com': 'doubao',
@@ -36,106 +37,57 @@
     if (!data || data.__aikb !== true || data.kind !== 'network') return;
     if (typeof data.text !== 'string' || data.text.length < 80) return;
 
-    chrome.runtime
-      .sendMessage({
+    try {
+      chrome.runtime.sendMessage({
         type: 'capture-raw',
         platform,
         url: data.url || location.href,
         href: location.href,
         text: data.text,
-      })
-      .catch(() => {
-        // Service worker asleep / extension reloaded — ignore.
-      });
+      }).catch(() => {});
+    } catch {
+      // An old page context can throw synchronously after extension reload.
+    }
   });
 
   /* ------------------------------------------------------------ DOM scrape */
 
-  const ROLE_USER_HINT = /(^|[\s_-])(user|human|question|asker|self|prompt)([\s_-]|$)/i;
-  const ROLE_AI_HINT = /(^|[\s_-])(assistant|bot|answer|reply|response|ai|markdown|model)([\s_-]|$)/i;
-
-  function descriptor(element) {
-    const parts = [element.className, element.id, element.getAttribute?.('aria-label'), element.getAttribute?.('data-testid'), element.getAttribute?.('data-role')];
-    return parts.filter((p) => typeof p === 'string' && p).join(' ').toLowerCase();
-  }
-
-  function guessRole(element) {
-    let node = element;
-    for (let depth = 0; depth < 7 && node; depth += 1, node = node.parentElement) {
-      const descriptorText = descriptor(node);
-      if (ROLE_USER_HINT.test(descriptorText)) return 'user';
-      if (ROLE_AI_HINT.test(descriptorText)) return 'assistant';
-    }
-    return null;
-  }
-
-  function findMessageNodes() {
-    const explicit = document.querySelectorAll('[data-message-author-role]');
-    if (explicit.length >= 2) return [...explicit];
-
-    let best = null;
-    let bestScore = 0;
-    const containers = document.querySelectorAll('div, ul, ol, article, section, main');
-
-    for (const container of containers) {
-      const children = [...container.children];
-      if (children.length < 2 || children.length > 400) continue;
-
-      const qualified = children.filter((child) => {
-        const text = (child.innerText || '').trim();
-        if (text.length < 6) return false;
-        // Sidebars / nav items are link-heavy and short.
-        if (child.querySelectorAll('a').length > 4 && text.length < 120) return false;
-        return true;
-      });
-      if (qualified.length < 2) continue;
-
-      const coverage = qualified.length / children.length;
-      if (coverage < 0.6) continue;
-
-      const totalChars = qualified.reduce((sum, c) => sum + (c.innerText || '').length, 0);
-      const score = qualified.length * coverage * Math.log(1 + totalChars);
-      if (score > bestScore) {
-        bestScore = score;
-        best = qualified;
-      }
-    }
-
-    return best || [];
-  }
-
   function extractDom() {
-    const nodes = findMessageNodes();
-    const messages = [];
-    const seen = new Set();
-
-    for (const node of nodes) {
-      const text = (node.innerText || '').trim();
-      if (!text || text.length < 3) continue;
-
-      // Skip a node that encloses an already-captured message.
-      const isNested = nodes.some(
-        (other) => other !== node && other.contains(node) && other.innerText !== node.innerText,
-      );
-      if (isNested) continue;
-
-      if (seen.has(text)) continue;
-      seen.add(text);
-
-      const role =
-        guessRole(node) ||
-        (messages.length % 2 === 0 ? 'user' : 'assistant');
-
-      messages.push({ role, content: text });
-    }
-
-    const title =
-      (document.querySelector('h1')?.innerText || '').trim() ||
-      (document.title || '').replace(/\s*[-|｜].*$/, '').trim() ||
-      null;
-
+    const { messages, title } = globalThis.__AIKB_DOM_ADAPTERS__.read(platform);
     return { platform, url: location.href, title, messages, source: 'dom' };
   }
+
+  // Streaming providers do not necessarily fetch a JSON history after replying.
+  // Observe message text as well; stable DOM ids update a streamed reply in place.
+  let captureTimer;
+  let lastSnapshot = '';
+  let saving = false;
+  async function autoSave() {
+    if (saving) return scheduleSave();
+    const payload = extractDom();
+    if (payload.messages.length < 2 || payload.messages.at(-1).role !== 'assistant') return;
+    const snapshot = JSON.stringify([payload.url, payload.messages]);
+    if (snapshot === lastSnapshot) return;
+    saving = true;
+    try {
+      const result = await chrome.runtime.sendMessage({ type: 'capture-dom-auto', payload });
+      if (result?.ok) lastSnapshot = snapshot;
+    } catch {
+      // Reloading the extension invalidates existing content-script contexts.
+    } finally {
+      saving = false;
+    }
+  }
+  function scheduleSave() {
+    clearTimeout(captureTimer);
+    captureTimer = setTimeout(autoSave, 1200);
+  }
+  new MutationObserver(scheduleSave).observe(document.documentElement, {
+    childList: true, characterData: true, subtree: true,
+  });
+  scheduleSave();
+  // Retry if auto-capture was disabled when an otherwise unchanged chat loaded.
+  document.addEventListener('visibilitychange', scheduleSave);
 
   function extractSelection() {
     const text = String(window.getSelection?.() || '').trim();

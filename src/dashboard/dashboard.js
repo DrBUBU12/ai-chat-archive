@@ -400,6 +400,21 @@ async function saveSetting(patch) {
 
 /* ------------------------------------------------------------------ wire */
 
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type !== 'archive-updated') return;
+  (async () => {
+    await refreshStats();
+    await refreshList();
+    if (state.selectedId) {
+      const result = await send({ type: 'getConversation', id: state.selectedId });
+      state.conversation = result.conversation || null;
+      state.messages = result.messages || [];
+      if (!state.conversation) state.selectedId = null;
+      renderDetail();
+    }
+  })().catch((error) => toast(error.message, true));
+});
+
 $('q').addEventListener('input', (event) => {
   state.query = event.target.value;
   scheduleRefresh();

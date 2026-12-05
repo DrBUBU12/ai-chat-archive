@@ -7,5 +7,9 @@
   "scripts": {
     "test": "node --test tests/",
     "package": "bash scripts/package.sh"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
+    "linkedom": "^0.18.15"
   }
 }

@@ -48,7 +48,15 @@ function maxDefined(a, b) {
 /**
  * @param {object} payload see shared/normalize.js normalizeCapture
  */
-export async function ingestCapture(payload) {
+// Serialize ingestion: network and DOM snapshots can arrive simultaneously.
+let ingestQueue = Promise.resolve();
+export function ingestCapture(payload) {
+  const result = ingestQueue.then(() => ingestOne(payload));
+  ingestQueue = result.catch(() => {});
+  return result;
+}
+
+async function ingestOne(payload) {
   const settings = await getSettings();
   const normalized = normalizeCapture(payload, {
     keepSystem: settings.captureSystemPrompts,
@@ -79,19 +87,41 @@ export async function ingestCapture(payload) {
     };
   }
 
-  const before = await db.countMessagesByConv(conversation.id);
+  const storedMessages = await db.getMessagesByConv(conversation.id);
+  const before = storedMessages.length;
+  const used = new Set();
 
-  const prepared = messages.map((message) => ({
-    ...message,
-    tokens: tokenizeDocument(message.content),
-  }));
+  const prepared = messages.map((message) => {
+    // A provider id and a DOM id can describe the same turn. Match its position
+    // and text once, preserving repeated identical turns at other positions.
+    const sameId = storedMessages.find((old) => old.id === message.id ||
+      (message.sourceId && (old.sourceId === message.sourceId || old.sourceIds?.includes(message.sourceId))));
+    const sameTurn = sameId || storedMessages.find((old) =>
+      !used.has(old.id) && old.seq === message.seq &&
+      old.role === message.role && old.content === message.content,
+    );
+    if (sameTurn) used.add(sameTurn.id);
+    return {
+      ...message,
+      id: sameTurn?.id || message.id,
+      sourceIds: [...new Set([...(sameTurn?.sourceIds || []), sameTurn?.sourceId, message.sourceId].filter(Boolean))],
+      timestamp: message.timestamp ?? sameTurn?.timestamp ?? null,
+      tokens: tokenizeDocument(message.content),
+    };
+  });
 
   const BATCH = 400;
   for (let i = 0; i < prepared.length; i += BATCH) {
     await db.putMessages(prepared.slice(i, i + BATCH));
   }
 
-  const after = await db.countMessagesByConv(conversation.id);
+  let after = await db.countMessagesByConv(conversation.id);
+  if (limit > 0 && after > limit) {
+    const all = await db.getMessagesByConv(conversation.id);
+    all.sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    await db.deleteMessages(all.slice(0, all.length - limit).map((m) => m.id));
+    after = limit;
+  }
   conversation.messageCount = after;
   conversation.lastCapturedAt = Date.now();
 

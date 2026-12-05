@@ -159,7 +159,7 @@ export function normalizeMessages(rawMessages, options = {}) {
       timestamp,
       model: pickString(item, ['model', 'model_name', 'modelName', 'model_id']),
       sourceId: pickString(item, ['id', 'message_id', 'msg_id', 'uuid', 'messageId']),
-      seq: index,
+      seq: Number.isInteger(item.seq) && item.seq >= 0 ? item.seq : index,
     });
   });
 
