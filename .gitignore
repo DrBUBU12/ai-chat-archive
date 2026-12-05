@@ -3,3 +3,7 @@ node_modules/
 dist/
 artifacts/
 .DS_Store
+
+# Local-only development notes and test evidence.
+history.md
+docs/TEST-REPORT.md
