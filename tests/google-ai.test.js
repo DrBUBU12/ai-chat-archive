@@ -70,3 +70,31 @@ test('ordinary search and an empty AI Mode never save unrelated page text', asyn
     assert.equal(p.extract().messages.length, 0);
   }
 });
+
+test('AI Overview saves when ordinary search also contains an empty AI Mode shell', async () => {
+  const p = await page(`<section data-aioc="overview"><div role="heading"><strong>AI Overview</strong></div>
+    <p>最大匹配、最短路径和最大概率路径是基于词典的分词算法。</p></section>
+    <div data-xid="aim-mars-turn-root" data-sticky-thread="true"></div>
+    <main>Unrelated search results</main>`, 'https://www.google.com/search?q=分词算法');
+  const extracted = p.extract();
+  assert.equal(extracted.platform, 'google-ai');
+  assert.equal(extracted.title, '分词算法');
+  assert.equal(extracted.messages.length, 2);
+  assert.equal(extracted.messages[0].content, '分词算法');
+  assert.match(extracted.messages[1].content, /最大概率路径/);
+  assert.doesNotMatch(extracted.messages[1].content, /Unrelated/);
+  p.document.getElementById('aikb-save-button').click();
+  await settle();
+  const payload = p.sent.find(m => m.type === 'capture').payload;
+  assert.equal(payload.platform, 'google-ai');
+  assert.equal(payload.messages.length, 2);
+  assert.match(payload.messages[1].content, /最大概率路径/);
+});
+
+test('rendered AI Mode turns identify the mode even without udm in the URL', async () => {
+  const p = await page(modeHtml, 'https://www.google.com/search?q=Follow-up&mtid=thread');
+  const extracted = p.extract();
+  assert.equal(extracted.platform, 'google-ai-mode');
+  assert.equal(extracted.messages.length, 4);
+  assert.equal(extracted.title, 'First prompt');
+});

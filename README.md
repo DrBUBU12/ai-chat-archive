@@ -75,3 +75,11 @@ Package for sharing: `npm run package`
 Automatic capture only covers text the site has already loaded and rendered; very long conversations may need scrolling to load.
 
 ChatGPT guest conversations may disappear from the website after a refresh; text already archived locally remains available. Logged-in ChatGPT history was not verified in this acceptance run.
+
+## Regression tests for failures
+
+Whenever a failure is found, add a corresponding regression test in `tests/` and include it with the fix:
+
+- Build a minimal, redacted example from the failing case, preserving the conditions that triggered it, such as DOM structure, URL parameters, and page state. Briefly describe the original failure in the test name or a comment.
+- Confirm that the test fails before the fix and passes afterward. Assert the expected result and exclude unrelated content where relevant.
+- Run `npm test`. For site capture failures, also reload the extension, refresh the affected page, and verify the fix in the real browser; a simplified fixture does not cover every live page variation.

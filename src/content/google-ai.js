@@ -90,16 +90,18 @@
 
   function extractDom() {
     const adapters = globalThis.__AIKB_DOM_ADAPTERS__;
+    const chat = adapters.readGoogleMode();
+    // Ordinary results can include an empty AI Mode root below the Overview.
+    // Only actual turns (or the explicit AI Mode URL) identify an AI Mode page.
     const mode = new URL(location.href).searchParams.get('udm') === '50'
-      || !!document.querySelector('[data-xid="aim-mars-turn-root"]');
+      || chat.messages.length > 0;
     const query = currentQuery();
     const selection = String(window.getSelection?.() || '').trim();
-    const chat = mode ? adapters.readGoogleMode() : null;
     const answer = mode ? '' : adapters.readGoogle();
     return {
       platform: mode ? 'google-ai-mode' : 'google-ai',
       source: 'manual',
-      title: chat?.title || query || 'Google AI',
+      title: (mode && chat.title) || query || 'Google AI',
       url: location.href,
       messages: selection ? [{ role: 'assistant', content: selection }] : mode ? chat.messages : answer ? [
         ...(query ? [{ id: 'query', role: 'user', content: query }] : []),
