@@ -33,6 +33,7 @@
 
   let language = 'zh';
   let saveButton = null;
+  let buttonObserver = null;
 
   function tt(key, vars) {
     const dict = STRINGS[language] || STRINGS.zh;
@@ -160,6 +161,15 @@
       save().catch((error) => toast(tt('saveFailed', { error: error.message }), true));
     });
     document.body.appendChild(saveButton);
+    // Overview follow-ups enter AI Mode without reloading. Google hides other
+    // body children with inline display:none, including our existing button.
+    buttonObserver?.disconnect();
+    buttonObserver = new MutationObserver(() => {
+      if (saveButton?.style.display === 'none') {
+        saveButton.style.removeProperty('display');
+      }
+    });
+    buttonObserver.observe(saveButton, { attributes: true, attributeFilter: ['style'] });
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

@@ -88,21 +88,39 @@
 
   function readGoogleMode(doc = document) {
     const messages = [];
+    function add(role, node) {
+      const body = node.cloneNode(true);
+      body.querySelectorAll('[data-ignore-copy], [data-subtree="aimba"], [data-suuid], [aria-hidden="true"], [hidden], button, [role="button"], script, style').forEach((n) => n.remove());
+      body.querySelectorAll('[style]').forEach((n) => {
+        if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(n.getAttribute('style'))) n.remove();
+      });
+      body.querySelectorAll('br').forEach((n) => n.replaceWith('\n'));
+      body.querySelectorAll('p, li, h1, h2, h3, h4, [role="heading"], tr, pre').forEach((n) => { n.prepend('\n'); n.append('\n'); });
+      const content = text(body).replace(/\[Highlight (?:start|end)\]\s*/g, '').replace(/\n{3,}/g, '\n\n').trim();
+      if (content) messages.push({ role, content, id: `dom:google-mode:${messages.length}` });
+    }
     // The root contains successive prompts and response columns in DOM order.
-    // Restrict extraction to this root: the thread list is outside it.
+    // The only external turn we accept is the explicitly paired Overview below.
     const root = doc.querySelector('[data-xid="aim-mars-turn-root"]');
     if (root) {
-      for (const node of root.querySelectorAll('[jsname="eFVkfb"], [data-scope-id="turn"] [data-container-id="main-col"]')) {
+      const turns = root.querySelectorAll('[jsname="eFVkfb"], [data-scope-id="turn"] [data-container-id="main-col"]');
+      // When a search Overview is followed up, its original turn remains
+      // outside the Mode root. Its adjacent prompt marks it as part of the
+      // conversation; an ordinary Overview beside an empty shell does not.
+      if (turns.length) {
+        for (const overview of doc.querySelectorAll('[data-aioc][data-scope-id="turn"]')) {
+          if (root.contains(overview)) continue;
+          const prompt = overview.previousElementSibling?.querySelector('[jsname="bBnnxd"]');
+          const answer = overview.querySelector('[data-container-id="main-col"]');
+          if (prompt && answer) {
+            add('user', prompt);
+            add('assistant', answer);
+          }
+        }
+      }
+      for (const node of turns) {
         const role = node.matches('[jsname="eFVkfb"]') ? 'user' : 'assistant';
-        const body = node.cloneNode(true);
-        body.querySelectorAll('[data-ignore-copy], [data-subtree="aimba"], [data-suuid], [aria-hidden="true"], [hidden], button, [role="button"], script, style').forEach((n) => n.remove());
-        body.querySelectorAll('[style]').forEach((n) => {
-          if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(n.getAttribute('style'))) n.remove();
-        });
-        body.querySelectorAll('br').forEach((n) => n.replaceWith('\n'));
-        body.querySelectorAll('p, li, h1, h2, h3, h4, [role="heading"], tr, pre').forEach((n) => { n.prepend('\n'); n.append('\n'); });
-        const content = text(body).replace(/\[Highlight (?:start|end)\]\s*/g, '').replace(/\n{3,}/g, '\n\n').trim();
-        if (content) messages.push({ role, content, id: `dom:google-mode:${messages.length}` });
+        add(role, node);
       }
     }
     return { messages, title: messages.find((m) => m.role === 'user')?.content.slice(0, 80) || null };
